@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreFinishedGoodRequest;
+use App\Models\FinishedGood;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+
+class FinishedGoodController extends Controller
+{
+    public function index()
+    {
+        $finishedGoods = Auth::user()->finishedGoods()->latest()->get();
+
+        return Inertia::render('FinishedGood/Index', [
+            'finishedGoods' => $finishedGoods->map(fn (FinishedGood $good) => [
+                'id' => $good->id,
+                'name' => $good->name,
+                'sku' => $good->sku,
+                'barcode' => $good->barcode,
+                'category' => $good->category,
+                'unit' => $good->unit,
+                'sell_price' => $good->sell_price,
+                'min_stock' => $good->min_stock,
+                'is_active' => $good->is_active,
+                'photo_url' => $good->photoUrl(),
+                'notes' => $good->notes,
+                'current_stock' => $good->currentStock(),
+                'avg_cost' => $good->avgCost(),
+                'is_low_stock' => $good->isLowStock(),
+            ]),
+        ]);
+    }
+
+    public function store(StoreFinishedGoodRequest $request)
+    {
+        $data = $request->safe()->except('photo');
+
+        if ($request->hasFile('photo')) {
+            $data['photo_path'] = $request->file('photo')->store('finished-goods', 'public');
+        }
+
+        Auth::user()->finishedGoods()->create($data);
+
+        return redirect()->route('finished-goods.index');
+    }
+
+    public function update(StoreFinishedGoodRequest $request, FinishedGood $finishedGood)
+    {
+        $data = $request->safe()->except('photo');
+
+        if ($request->hasFile('photo')) {
+            if ($finishedGood->photo_path) {
+                Storage::disk('public')->delete($finishedGood->photo_path);
+            }
+
+            $data['photo_path'] = $request->file('photo')->store('finished-goods', 'public');
+        }
+
+        $finishedGood->update($data);
+
+        return redirect()->route('finished-goods.index');
+    }
+
+    public function destroy(FinishedGood $finishedGood)
+    {
+        abort_if($finishedGood->purchases()->exists() || $finishedGood->productions()->exists(), 422, 'Barang jadi ini sudah punya transaksi, tidak bisa dihapus.');
+
+        if ($finishedGood->photo_path) {
+            Storage::disk('public')->delete($finishedGood->photo_path);
+        }
+
+        $finishedGood->delete();
+
+        return redirect()->route('finished-goods.index');
+    }
+}

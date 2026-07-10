@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class RawMaterial extends Model
+{
+    protected $fillable = ['user_id', 'name', 'unit', 'notes'];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function purchases(): HasMany
+    {
+        return $this->hasMany(RawMaterialPurchase::class);
+    }
+
+    public function productions(): HasMany
+    {
+        return $this->hasMany(Production::class);
+    }
+
+    public function currentStock(): float
+    {
+        return (float) $this->purchases()->sum('quantity') - (float) $this->productions()->sum('quantity_used');
+    }
+
+    public function avgCost(): float
+    {
+        $quantity = (float) $this->purchases()->sum('quantity');
+
+        return $quantity > 0 ? (float) $this->purchases()->sum('total_price') / $quantity : 0.0;
+    }
+}

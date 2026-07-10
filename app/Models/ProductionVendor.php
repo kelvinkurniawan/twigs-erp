@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ProductionVendor extends Model
+{
+    protected $fillable = ['user_id', 'name', 'phone', 'notes'];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function productions(): HasMany
+    {
+        return $this->hasMany(Production::class);
+    }
+
+    /**
+     * @return array{
+     *     total: int, completed: int, in_progress: int, cancelled: int, completion_rate: float,
+     *     total_qty_completed: float, avg_qty_per_day: float, total_cost: float,
+     *     avg_cost_per_unit: float, avg_lead_time_days: float|null,
+     * }
+     */
+    public function stats(): array
+    {
+        $productions = $this->productions;
+        $completed = $productions->where('status', 'completed');
+        $total = $productions->count();
+
+        $totalQtyCompleted = (float) $completed->sum('quantity_produced');
+        $distinctDays = $completed->pluck('date')->map(fn ($date) => $date->toDateString())->unique()->count();
+
+        $leadTimes = $completed
+            ->filter(fn (Production $p) => $p->completed_at !== null)
+            ->map(fn (Production $p) => $p->date->diffInDays($p->completed_at));
+
+        return [
+            'total' => $total,
+            'completed' => $completed->count(),
+            'in_progress' => $productions->where('status', 'in_progress')->count(),
+            'cancelled' => $productions->where('status', 'cancelled')->count(),
+            'completion_rate' => $total > 0 ? round($completed->count() / $total * 100, 1) : 0.0,
+            'total_qty_completed' => $totalQtyCompleted,
+            'avg_qty_per_day' => $distinctDays > 0 ? round($totalQtyCompleted / $distinctDays, 2) : 0.0,
+            'total_cost' => (float) $productions->sum('production_cost_total'),
+            'avg_cost_per_unit' => $completed->count() > 0 ? round((float) $completed->avg('cost_per_unit'), 2) : 0.0,
+            'avg_lead_time_days' => $leadTimes->count() > 0 ? round($leadTimes->avg(), 1) : null,
+        ];
+    }
+}
