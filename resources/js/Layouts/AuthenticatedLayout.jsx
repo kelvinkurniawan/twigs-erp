@@ -85,6 +85,12 @@ function useNavigationGroups() {
                     current: route().current("operational-categories.*"),
                 },
                 {
+                    name: "Pendapatan Lain-lain",
+                    icon: icons.trending,
+                    href: route("other-incomes.index"),
+                    current: route().current("other-incomes.*"),
+                },
+                {
                     name: "Lain-lain",
                     icon: icons.dots,
                     href: route("other-transactions.index"),

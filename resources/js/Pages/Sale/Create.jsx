@@ -89,8 +89,12 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
     }));
     const grandSellTotal = lines.reduce((sum, l) => sum + l.sellTotal, 0);
     const grandHppTotal = lines.reduce((sum, l) => sum + l.hppTotal, 0);
-    const grandMargin = grandSellTotal - grandHppTotal;
     const hasZeroPrice = lines.some((l) => l.sell_unit_price <= 0);
+
+    const selectedChannel = salesChannels.find((c) => c.id === Number(form.sales_channel_id));
+    const feeRate = Number(selectedChannel?.fee_percentage ?? 0);
+    const feeTotal = (grandSellTotal * feeRate) / 100;
+    const grandMargin = grandSellTotal - grandHppTotal - feeTotal;
 
     const submit = (e) => {
         e.preventDefault();
@@ -241,8 +245,14 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                 <span>HPP</span>
                                 <span>{formatRupiah(grandHppTotal)}</span>
                             </p>
+                            {feeRate > 0 && (
+                                <p className="flex justify-between text-body">
+                                    <span>Potongan Admin ({feeRate}%)</span>
+                                    <span>-{formatRupiah(feeTotal)}</span>
+                                </p>
+                            )}
                             <p className={`flex justify-between font-semibold ${grandMargin < 0 ? 'text-error' : 'text-ink'}`}>
-                                <span>Margin</span>
+                                <span>Margin Bersih</span>
                                 <span>{formatRupiah(grandMargin)}</span>
                             </p>
                         </div>

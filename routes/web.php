@@ -11,6 +11,7 @@ use App\Http\Controllers\FinishedGoodPurchaseController;
 use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\OperationalCategoryController;
 use App\Http\Controllers\OperationalExpenseController;
+use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\OtherTransactionController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\ProductionVendorController;
@@ -44,6 +45,9 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
         ->only(['index', 'store', 'destroy']);
     Route::resource('other-transactions', OtherTransactionController::class)
         ->parameters(['other-transactions' => 'cashflow'])
+        ->only(['index', 'store', 'destroy']);
+    Route::resource('other-incomes', OtherIncomeController::class)
+        ->parameters(['other-incomes' => 'cashflow'])
         ->only(['index', 'store', 'destroy']);
 
     Route::resource('raw-materials', RawMaterialController::class)->only(['index', 'store', 'destroy']);

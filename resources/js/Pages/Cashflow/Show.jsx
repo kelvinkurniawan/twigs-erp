@@ -9,6 +9,7 @@ const SOURCE_LABELS = {
     capital: 'Modal',
     operational: 'Operasional',
     other: 'Lain-lain',
+    other_income: 'Pendapatan Lain-lain',
     raw_material_purchase: 'Pembelian Bahan Mentah',
     finished_goods_purchase: 'Pembelian Barang Jadi',
     production: 'Produksi',

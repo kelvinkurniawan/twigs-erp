@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreSaleRequest;
 use App\Models\FinishedGood;
 use App\Models\Sale;
+use App\Models\SalesChannel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +31,7 @@ class SaleController extends Controller
         return Inertia::render('Sale/Create', [
             'bankAccounts' => $user->bankAccounts()->get(['id', 'bank_name']),
             'customers' => $user->customers()->orderBy('name')->get(['id', 'name']),
-            'salesChannels' => $user->salesChannels()->orderBy('name')->get(['id', 'name']),
+            'salesChannels' => $user->salesChannels()->orderBy('name')->get(['id', 'name', 'fee_percentage']),
             'finishedGoods' => $user->finishedGoods()->orderBy('name')->get()->map(fn (FinishedGood $good) => [
                 'id' => $good->id,
                 'name' => $good->name,
@@ -51,7 +52,7 @@ class SaleController extends Controller
             'user:id,name',
             'bankAccount:id,bank_name',
             'customer:id,name,phone,address',
-            'salesChannel:id,name',
+            'salesChannel:id,name,fee_percentage',
             'items.finishedGood:id,name,unit',
         ]);
 
@@ -98,15 +99,20 @@ class SaleController extends Controller
                 ];
             });
 
+            $salesChannel = SalesChannel::findOrFail($request->validated('sales_channel_id'));
+            $sellTotal = $lineItems->sum('sell_total');
+            $feeTotal = round($sellTotal * $salesChannel->fee_percentage / 100, 2);
+
             $sale = Auth::user()->sales()->create([
                 'bank_account_id' => $request->validated('bank_account_id'),
                 'customer_id' => $request->validated('customer_id'),
-                'sales_channel_id' => $request->validated('sales_channel_id'),
+                'sales_channel_id' => $salesChannel->id,
                 'date' => $request->validated('date'),
                 'notes' => $request->validated('notes'),
-                'sell_total' => $lineItems->sum('sell_total'),
+                'sell_total' => $sellTotal,
                 'hpp_total' => $lineItems->sum('hpp_total'),
-                'margin_total' => $lineItems->sum('margin_total'),
+                'fee_total' => $feeTotal,
+                'margin_total' => $lineItems->sum('margin_total') - $feeTotal,
             ]);
 
             $sale->items()->createMany($lineItems);
@@ -117,8 +123,8 @@ class SaleController extends Controller
                 'date' => $sale->date,
                 'type' => 'in',
                 'source' => 'sale',
-                'category' => "Penjualan - {$sale->salesChannel->name}",
-                'amount' => $sale->sell_total,
+                'category' => "Penjualan - {$salesChannel->name}",
+                'amount' => $sellTotal - $feeTotal,
                 'description' => $sale->notes,
             ]);
         });

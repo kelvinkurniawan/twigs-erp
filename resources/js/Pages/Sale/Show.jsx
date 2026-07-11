@@ -112,8 +112,19 @@ export default function Show({ sale }) {
                                     <dt className="text-mute">HPP</dt>
                                     <dd className="text-body">{formatRupiah(sale.hpp_total)}</dd>
                                 </div>
+                                {Number(sale.fee_total) > 0 && (
+                                    <div className="flex justify-between">
+                                        <dt className="text-mute">
+                                            Potongan Admin
+                                            {Number(sale.sales_channel.fee_percentage) > 0
+                                                ? ` (${Number(sale.sales_channel.fee_percentage)}%)`
+                                                : ''}
+                                        </dt>
+                                        <dd className="text-body">-{formatRupiah(sale.fee_total)}</dd>
+                                    </div>
+                                )}
                                 <div className="flex justify-between">
-                                    <dt className="text-mute">Margin</dt>
+                                    <dt className="text-mute">Margin Bersih</dt>
                                     <dd className={`font-medium ${Number(sale.margin_total) < 0 ? 'text-error' : 'text-ink'}`}>
                                         {formatRupiah(sale.margin_total)}
                                     </dd>

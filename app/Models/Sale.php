@@ -11,13 +11,14 @@ class Sale extends Model
 {
     protected $fillable = [
         'user_id', 'bank_account_id', 'customer_id', 'sales_channel_id',
-        'date', 'sell_total', 'hpp_total', 'margin_total', 'notes',
+        'date', 'sell_total', 'hpp_total', 'fee_total', 'margin_total', 'notes',
     ];
 
     protected $casts = [
         'date' => 'date',
         'sell_total' => 'decimal:2',
         'hpp_total' => 'decimal:2',
+        'fee_total' => 'decimal:2',
         'margin_total' => 'decimal:2',
     ];
 
