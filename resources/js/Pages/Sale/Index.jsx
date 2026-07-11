@@ -97,7 +97,11 @@ export default function Index({ sales }) {
                                 </tr>
                             )}
                             {filtered.map((s, index) => (
-                                <tr key={s.id}>
+                                <tr
+                                    key={s.id}
+                                    onClick={() => router.visit(route('sales.show', s.id))}
+                                    className="cursor-pointer hover:bg-hairline-soft"
+                                >
                                     <td className="px-4 py-3 text-mute">{index + 1}</td>
                                     <td className="px-4 py-3 text-ink">{formatDate(s.date)}</td>
                                     <td className="px-4 py-3 text-body">{itemsSummary(s)}</td>
@@ -112,7 +116,7 @@ export default function Index({ sales }) {
                                     <td className={`px-4 py-3 text-right font-medium ${Number(s.margin_total) < 0 ? 'text-error' : 'text-ink'}`}>
                                         {formatRupiah(s.margin_total)}
                                     </td>
-                                    <td className="px-4 py-3 text-right">
+                                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                                         <IconButton
                                             icon={Trash2}
                                             label="Hapus"

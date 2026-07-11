@@ -23,7 +23,18 @@ const icons = {
     trending:
         "M1.72 5.47a.75.75 0 011.06 0L9 11.69l3.756-3.756a.75.75 0 01.985-.066 12.698 12.698 0 014.575 6.832l.308 1.149 2.277-3.943a.75.75 0 111.299.75l-3.182 5.51a.75.75 0 01-1.025.275l-5.511-3.181a.75.75 0 01.75-1.3l3.943 2.276-.309-1.148a11.194 11.194 0 00-3.985-5.945L9.53 13.28a.75.75 0 01-1.06 0l-6.75-6.75a.75.75 0 010-1.06z",
     tag: "M5.25 2.25a3 3 0 00-3 3v4.318a3 3 0 00.879 2.121l9.58 9.581c.92.92 2.39.92 3.31 0l4.318-4.318a2.25 2.25 0 000-3.182L10.757 3.129A3 3 0 008.636 2.25H5.25zM6.375 7.5a1.125 1.125 0 100-2.25 1.125 1.125 0 000 2.25z",
+    bell: "M12 2.25a6.75 6.75 0 00-6.75 6.75c0 3.03-.847 5.26-1.702 6.71-.427.722-.14 1.65.68 1.884.877.25 1.763.444 2.657.581a3.375 3.375 0 006.63 0c.894-.137 1.78-.33 2.657-.581.82-.234 1.107-1.162.68-1.884-.855-1.45-1.702-3.68-1.702-6.71A6.75 6.75 0 0012 2.25zM10.34 20.5a1.875 1.875 0 003.32 0c-1.103.088-2.217.088-3.32 0z",
 };
+
+function initials(name) {
+    return name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase();
+}
 
 function Icon({ path, className = "h-5 w-5" }) {
     return (
@@ -319,7 +330,7 @@ export default function AuthenticatedLayout({ header, children }) {
     return (
         <div className="min-h-screen bg-canvas">
             {/* Desktop sidebar */}
-            <div className="hidden border-r border-hairline bg-canvas-elevated lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
+            <div className="hidden border-r border-hairline bg-canvas-elevated lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col print:hidden">
                 <SidebarContent />
             </div>
 
@@ -336,8 +347,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 </div>
             )}
 
-            <div className="lg:pl-64">
-                <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-4 border-b border-hairline bg-canvas px-4 sm:px-6 lg:px-8">
+            <div className="print:pl-0 lg:pl-64">
+                <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-4 border-b border-hairline bg-canvas/80 px-4 backdrop-blur-sm sm:px-6 lg:px-8 print:hidden">
                     <button
                         type="button"
                         className="text-body lg:hidden"
@@ -360,15 +371,27 @@ export default function AuthenticatedLayout({ header, children }) {
 
                     <div className="flex-1" />
 
-                    <Dropdown>
+                    <button
+                        type="button"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mute shadow-border transition duration-150 ease-in-out hover:bg-hairline-soft hover:text-ink focus:outline-none"
+                    >
+                        <Icon path={icons.bell} className="h-5 w-5" />
+                    </button>
+
+                    <Dropdown align="right" width="56">
                         <Dropdown.Trigger>
                             <button
                                 type="button"
-                                className="inline-flex items-center rounded-md bg-canvas-elevated px-3 py-2 text-[14px] font-medium text-ink shadow-border transition duration-150 ease-in-out hover:bg-hairline-soft focus:outline-none"
+                                className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition duration-150 ease-in-out hover:bg-hairline-soft focus:outline-none"
                             >
-                                {user.name}
+                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-[12px] font-medium text-white">
+                                    {initials(user.name)}
+                                </span>
+                                <span className="hidden text-[14px] font-medium text-ink sm:block">
+                                    {user.name}
+                                </span>
                                 <svg
-                                    className="ms-2 h-4 w-4"
+                                    className="h-4 w-4 text-mute"
                                     viewBox="0 0 20 20"
                                     fill="currentColor"
                                 >
@@ -381,7 +404,15 @@ export default function AuthenticatedLayout({ header, children }) {
                             </button>
                         </Dropdown.Trigger>
 
-                        <Dropdown.Content>
+                        <Dropdown.Content contentClasses="bg-canvas-elevated">
+                            <div className="border-b border-hairline px-4 py-3">
+                                <p className="truncate text-[14px] font-medium text-ink">
+                                    {user.name}
+                                </p>
+                                <p className="truncate text-[13px] text-mute">
+                                    {user.email}
+                                </p>
+                            </div>
                             <Dropdown.Link href={route("profile.edit")}>
                                 Profile
                             </Dropdown.Link>
@@ -397,7 +428,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 {header && (
-                    <div className="border-b border-hairline bg-canvas px-4 py-6 sm:px-6 lg:px-8">
+                    <div className="border-b border-hairline bg-canvas px-4 py-6 sm:px-6 lg:px-8 print:hidden">
                         {header}
                     </div>
                 )}

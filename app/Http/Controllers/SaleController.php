@@ -43,6 +43,23 @@ class SaleController extends Controller
         ]);
     }
 
+    public function show(Sale $sale)
+    {
+        abort_if($sale->user_id !== Auth::id(), 404);
+
+        $sale->load([
+            'user:id,name',
+            'bankAccount:id,bank_name',
+            'customer:id,name,phone,address',
+            'salesChannel:id,name',
+            'items.finishedGood:id,name,unit',
+        ]);
+
+        return Inertia::render('Sale/Show', [
+            'sale' => $sale,
+        ]);
+    }
+
     public function store(StoreSaleRequest $request)
     {
         DB::transaction(function () use ($request) {

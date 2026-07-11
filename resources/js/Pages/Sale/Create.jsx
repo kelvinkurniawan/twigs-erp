@@ -196,20 +196,25 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                             className="text-error hover:bg-error/10"
                                         />
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <TextInput
-                                            type="number"
-                                            step="0.01"
-                                            className="w-20"
-                                            value={line.quantity}
-                                            onChange={(e) => updateQuantity(line.finished_good_id, Number(e.target.value) || 0)}
-                                        />
-                                        <span className="text-[12px] text-mute">{line.unit} ×</span>
-                                        <CurrencyInput
-                                            className="flex-1"
-                                            value={line.sell_unit_price}
-                                            onChange={(value) => updateUnitPrice(line.finished_good_id, Number(value) || 0)}
-                                        />
+                                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
+                                        <div>
+                                            <label className="text-[11px] text-mute">Jumlah ({line.unit})</label>
+                                            <TextInput
+                                                type="number"
+                                                step="0.01"
+                                                className="mt-1 w-full"
+                                                value={line.quantity}
+                                                onChange={(e) => updateQuantity(line.finished_good_id, Number(e.target.value) || 0)}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[11px] text-mute">Harga satuan</label>
+                                            <CurrencyInput
+                                                className="mt-1 w-full"
+                                                value={line.sell_unit_price}
+                                                onChange={(value) => updateUnitPrice(line.finished_good_id, Number(value) || 0)}
+                                            />
+                                        </div>
                                     </div>
                                     <p className="text-right text-[13px] text-body">
                                         Subtotal: {formatRupiah(line.sellTotal)}

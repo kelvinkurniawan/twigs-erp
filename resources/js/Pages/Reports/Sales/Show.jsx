@@ -1,9 +1,24 @@
+import SalesTrendChart from '@/Components/SalesTrendChart';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDate, formatMonth, formatNumber, formatRupiah } from '@/lib/format';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 
 export default function Show({ month, days, totalSales, totalMargin, totalTransactions }) {
+    const [year, monthNumber] = month.split('-').map(Number);
+    const daysInMonth = new Date(year, monthNumber, 0).getDate();
+    const totalByDate = Object.fromEntries(days.map((d) => [d.date.slice(0, 10), Number(d.total)]));
+    const chartData = Array.from({ length: daysInMonth }, (_, i) => {
+        const day = i + 1;
+        const date = new Date(year, monthNumber - 1, day);
+        const isoDate = `${month}-${String(day).padStart(2, '0')}`;
+
+        return {
+            date: new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(date),
+            total: totalByDate[isoDate] ?? 0,
+        };
+    });
+
     return (
         <AuthenticatedLayout
             header={
@@ -47,6 +62,15 @@ export default function Show({ month, days, totalSales, totalMargin, totalTransa
                         </p>
                     </div>
                 </div>
+
+                {days.length > 0 && (
+                    <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
+                        <h3 className="text-[16px] font-semibold text-ink">Tren Penjualan Harian</h3>
+                        <div className="mt-4">
+                            <SalesTrendChart data={chartData} />
+                        </div>
+                    </div>
+                )}
 
                 <div className="overflow-hidden rounded-lg bg-canvas-elevated shadow-card">
                     <table className="min-w-full divide-y divide-hairline text-[14px]">
