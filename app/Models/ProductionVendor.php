@@ -40,6 +40,10 @@ class ProductionVendor extends Model
             ->filter(fn (Production $p) => $p->completed_at !== null)
             ->map(fn (Production $p) => $p->date->diffInDays($p->completed_at));
 
+        $costPerUnits = $completed
+            ->map(fn (Production $p) => $p->costPerUnit())
+            ->filter(fn ($value) => $value !== null);
+
         return [
             'total' => $total,
             'completed' => $completed->count(),
@@ -48,8 +52,8 @@ class ProductionVendor extends Model
             'completion_rate' => $total > 0 ? round($completed->count() / $total * 100, 1) : 0.0,
             'total_qty_completed' => $totalQtyCompleted,
             'avg_qty_per_day' => $distinctDays > 0 ? round($totalQtyCompleted / $distinctDays, 2) : 0.0,
-            'total_cost' => (float) $productions->sum('production_cost_total'),
-            'avg_cost_per_unit' => $completed->count() > 0 ? round((float) $completed->avg('cost_per_unit'), 2) : 0.0,
+            'total_cost' => (float) $productions->sum(fn (Production $p) => $p->totalPaid()),
+            'avg_cost_per_unit' => $costPerUnits->count() > 0 ? round($costPerUnits->avg(), 2) : 0.0,
             'avg_lead_time_days' => $leadTimes->count() > 0 ? round($leadTimes->avg(), 1) : null,
         ];
     }

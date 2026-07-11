@@ -4,42 +4,54 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Production extends Model
 {
     protected $fillable = [
-        'user_id', 'bank_account_id', 'production_vendor_id', 'raw_material_id', 'quantity_used',
+        'user_id', 'production_vendor_id', 'raw_material_id', 'quantity_used',
         'finished_good_id', 'quantity_produced', 'material_unit_cost',
-        'material_cost_total', 'production_cost_total', 'cost_per_unit',
-        'status', 'completed_at', 'paid_at', 'date', 'notes',
+        'material_cost_total', 'status', 'completed_at', 'date', 'notes',
     ];
 
     protected $casts = [
         'date' => 'date',
         'completed_at' => 'date',
-        'paid_at' => 'date',
         'quantity_used' => 'decimal:2',
         'quantity_produced' => 'decimal:2',
         'material_unit_cost' => 'decimal:2',
         'material_cost_total' => 'decimal:2',
-        'production_cost_total' => 'decimal:2',
-        'cost_per_unit' => 'decimal:2',
     ];
 
-    public function isPaid(): bool
+    /**
+     * Biaya produksi selalu sama dengan total pembayaran yang tercatat — tidak diinput manual.
+     * Pakai relasi/agregat yang sudah dimuat kalau ada, supaya tidak query ulang per baris di listing.
+     */
+    public function totalPaid(): float
     {
-        return $this->paid_at !== null;
+        if ($this->relationLoaded('payments')) {
+            return (float) $this->payments->sum('amount');
+        }
+
+        if (array_key_exists('payments_sum_amount', $this->attributes)) {
+            return (float) ($this->attributes['payments_sum_amount'] ?? 0);
+        }
+
+        return (float) $this->payments()->sum('amount');
+    }
+
+    public function costPerUnit(): ?float
+    {
+        if ($this->quantity_produced === null || (float) $this->quantity_produced <= 0) {
+            return null;
+        }
+
+        return ((float) $this->material_cost_total + $this->totalPaid()) / (float) $this->quantity_produced;
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function bankAccount(): BelongsTo
-    {
-        return $this->belongsTo(BankAccount::class);
     }
 
     public function productionVendor(): BelongsTo
@@ -57,8 +69,8 @@ class Production extends Model
         return $this->belongsTo(FinishedGood::class);
     }
 
-    public function cashflow(): HasOne
+    public function payments(): HasMany
     {
-        return $this->hasOne(Cashflow::class);
+        return $this->hasMany(ProductionPayment::class);
     }
 }

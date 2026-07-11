@@ -1,5 +1,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head } from '@inertiajs/react';
+import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
 
 function formatRupiah(value) {
     return new Intl.NumberFormat('id-ID', {
@@ -7,6 +9,40 @@ function formatRupiah(value) {
         currency: 'IDR',
         maximumFractionDigits: 0,
     }).format(value);
+}
+
+function ExpenseRow({ expense }) {
+    const [open, setOpen] = useState(false);
+    const hasBreakdown = expense.items.length > 1 || expense.items[0]?.category !== expense.category;
+
+    return (
+        <div className="py-3 text-[14px]">
+            <button
+                type="button"
+                onClick={() => hasBreakdown && setOpen((prev) => !prev)}
+                className={`flex w-full items-center justify-between text-left ${hasBreakdown ? 'cursor-pointer' : 'cursor-default'}`}
+            >
+                <span className="flex items-center gap-1.5 text-body">
+                    {hasBreakdown && (
+                        <ChevronDown className={`h-3.5 w-3.5 text-faint transition-transform ${open ? 'rotate-180' : ''}`} />
+                    )}
+                    {expense.category}
+                </span>
+                <span className="text-ink">{formatRupiah(expense.total)}</span>
+            </button>
+
+            {open && hasBreakdown && (
+                <div className="mt-2 space-y-1.5 pl-5">
+                    {expense.items.map((item) => (
+                        <div key={item.category} className="flex justify-between text-[13px] text-mute">
+                            <span>{item.category}</span>
+                            <span>{formatRupiah(item.total)}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
 }
 
 export default function Index({ revenue, expenses, totalRevenue, totalExpenses, netProfit }) {
@@ -27,8 +63,9 @@ export default function Index({ revenue, expenses, totalRevenue, totalExpenses, 
 
             <div className="p-4 sm:p-6 lg:p-8">
                 <p className="mb-6 text-[14px] text-mute">
-                    Dihitung dari transaksi Operasional dan Lain-lain (basis kas). Penambahan modal tidak dihitung
-                    sebagai pendapatan.
+                    Penambahan modal tidak dihitung sebagai pendapatan. Pembelian bahan mentah, pembelian barang jadi,
+                    dan biaya produksi tidak dihitung sebagai beban di sini — uang itu jadi nilai persediaan (lihat
+                    Neraca Keuangan), dan baru diakui sebagai beban "Harga Pokok Penjualan" saat barangnya terjual.
                 </p>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -64,11 +101,8 @@ export default function Index({ revenue, expenses, totalRevenue, totalExpenses, 
                             {expenses.length === 0 && (
                                 <p className="py-3 text-[14px] text-mute">Belum ada beban tercatat.</p>
                             )}
-                            {expenses.map((item) => (
-                                <div key={item.category} className="flex justify-between py-3 text-[14px]">
-                                    <span className="text-body">{item.category}</span>
-                                    <span className="text-ink">{formatRupiah(item.total)}</span>
-                                </div>
+                            {expenses.map((expense) => (
+                                <ExpenseRow key={expense.category} expense={expense} />
                             ))}
                         </div>
 

@@ -6,6 +6,7 @@ use App\Http\Requests\CompleteProductionRequest;
 use App\Http\Requests\PayProductionRequest;
 use App\Http\Requests\StoreProductionRequest;
 use App\Models\Production;
+use App\Models\ProductionPayment;
 use App\Models\RawMaterial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,7 @@ class ProductionController extends Controller
 
         $query = Auth::user()->productions()
             ->with(['productionVendor:id,name', 'rawMaterial:id,name,unit', 'finishedGood:id,name,unit'])
+            ->withSum('payments', 'amount')
             ->latest('date')
             ->latest('id');
 
@@ -29,8 +31,14 @@ class ProductionController extends Controller
             $query->whereYear('date', $year)->whereMonth('date', $monthNumber);
         }
 
+        $productions = $query->paginate(15)->withQueryString();
+        $productions->through(fn (Production $p) => [
+            ...$p->toArray(),
+            'cost_per_unit' => $p->costPerUnit(),
+        ]);
+
         return Inertia::render('Production/Index', [
-            'productions' => $query->paginate(15)->withQueryString(),
+            'productions' => $productions,
             'filters' => ['month' => $month],
             'productionVendors' => Auth::user()->productionVendors()->orderBy('name')->get(['id', 'name']),
             'rawMaterials' => Auth::user()->rawMaterials()->orderBy('name')->get()->map(fn (RawMaterial $material) => [
@@ -46,10 +54,18 @@ class ProductionController extends Controller
 
     public function show(Production $production)
     {
-        $production->load(['bankAccount:id,bank_name', 'productionVendor:id,name', 'rawMaterial:id,name,unit', 'finishedGood:id,name,unit']);
+        $production->load([
+            'productionVendor:id,name',
+            'rawMaterial:id,name,unit',
+            'finishedGood:id,name,unit',
+            'payments' => fn ($query) => $query->with('bankAccount:id,bank_name')->latest('paid_at')->latest('id'),
+        ]);
 
         return Inertia::render('Production/Show', [
-            'production' => $production,
+            'production' => [
+                ...$production->toArray(),
+                'cost_per_unit' => $production->costPerUnit(),
+            ],
             'bankAccounts' => Auth::user()->bankAccounts()->get(['id', 'bank_name']),
         ]);
     }
@@ -80,13 +96,8 @@ class ProductionController extends Controller
     {
         abort_if($production->status !== 'in_progress', 422, 'Hanya produksi yang sedang diproses yang bisa ditandai selesai.');
 
-        $productionCostTotal = $request->validated('production_cost_total');
-        $quantityProduced = $request->validated('quantity_produced');
-
         $production->update([
-            'quantity_produced' => $quantityProduced,
-            'production_cost_total' => $productionCostTotal,
-            'cost_per_unit' => ($production->material_cost_total + $productionCostTotal) / $quantityProduced,
+            'quantity_produced' => $request->validated('quantity_produced'),
             'status' => 'completed',
             'completed_at' => $request->validated('completed_at'),
         ]);
@@ -105,26 +116,31 @@ class ProductionController extends Controller
 
     public function pay(PayProductionRequest $request, Production $production)
     {
-        abort_if($production->status !== 'completed', 422, 'Produksi harus selesai dulu sebelum dibayar.');
-        abort_if($production->isPaid(), 422, 'Produksi ini sudah dibayar.');
+        abort_if($production->status === 'cancelled', 422, 'Produksi yang dibatalkan tidak bisa dibayar.');
 
         DB::transaction(function () use ($request, $production) {
-            $production->update([
-                'bank_account_id' => $request->validated('bank_account_id'),
-                'paid_at' => $request->validated('paid_at'),
-            ]);
+            $payment = $production->payments()->create($request->validated());
 
-            $production->cashflow()->create([
+            $payment->cashflow()->create([
                 'user_id' => Auth::id(),
-                'bank_account_id' => $production->bank_account_id,
-                'date' => $production->paid_at,
+                'bank_account_id' => $payment->bank_account_id,
+                'date' => $payment->paid_at,
                 'type' => 'out',
                 'source' => 'production',
                 'category' => 'Biaya Produksi',
-                'amount' => $production->production_cost_total,
-                'description' => $production->notes,
+                'amount' => $payment->amount,
+                'description' => $payment->notes,
             ]);
         });
+
+        return redirect()->route('productions.show', $production);
+    }
+
+    public function destroyPayment(Production $production, ProductionPayment $payment)
+    {
+        abort_if($payment->production_id !== $production->id, 404);
+
+        $payment->delete();
 
         return redirect()->route('productions.show', $production);
     }

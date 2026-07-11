@@ -19,6 +19,7 @@ class StoreSalesChannelRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'fee_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }
 }

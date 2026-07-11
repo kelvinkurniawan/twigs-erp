@@ -9,7 +9,7 @@ function formatRupiah(value) {
     }).format(value);
 }
 
-export default function Index({ assets, totalAssets, totalCapital, retainedEarnings }) {
+export default function Index({ assetGroups, totalAssets, totalCapital, retainedEarnings }) {
     return (
         <AuthenticatedLayout
             header={
@@ -27,8 +27,9 @@ export default function Index({ assets, totalAssets, totalCapital, retainedEarni
 
             <div className="p-4 sm:p-6 lg:p-8">
                 <p className="mb-6 text-[14px] text-mute">
-                    Dihitung dari saldo rekening bank dan modal usaha yang tercatat. Belum mencakup kewajiban (utang) —
-                    tambahkan modul kewajiban bila diperlukan pelaporan yang lebih lengkap.
+                    Dihitung dari saldo rekening bank, nilai persediaan (stok x HPP rata-rata), dan modal usaha yang
+                    tercatat. Belum mencakup kewajiban (utang) — tambahkan modul kewajiban bila diperlukan pelaporan
+                    yang lebih lengkap.
                 </p>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -37,14 +38,24 @@ export default function Index({ assets, totalAssets, totalCapital, retainedEarni
                             Aset
                         </h3>
 
-                        <div className="mt-4 divide-y divide-hairline">
-                            {assets.length === 0 && (
-                                <p className="py-3 text-[14px] text-mute">Belum ada rekening bank.</p>
-                            )}
-                            {assets.map((asset) => (
-                                <div key={asset.name} className="flex justify-between py-3 text-[14px]">
-                                    <span className="text-body">{asset.name}</span>
-                                    <span className="text-ink">{formatRupiah(asset.balance)}</span>
+                        <div className="mt-4 space-y-4">
+                            {assetGroups.map((group) => (
+                                <div key={group.name}>
+                                    <div className="flex justify-between text-[14px] font-semibold text-ink">
+                                        <span>{group.name}</span>
+                                        <span>{formatRupiah(group.total)}</span>
+                                    </div>
+                                    <div className="mt-1 divide-y divide-hairline border-t border-hairline">
+                                        {group.items.length === 0 && (
+                                            <p className="py-2 pl-4 text-[13px] text-mute">Belum ada data.</p>
+                                        )}
+                                        {group.items.map((item) => (
+                                            <div key={item.name} className="flex justify-between py-2 pl-4 text-[14px]">
+                                                <span className="text-body">{item.name}</span>
+                                                <span className="text-body">{formatRupiah(item.balance)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             ))}
                         </div>

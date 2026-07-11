@@ -21,7 +21,7 @@ export default function Index({ finishedGoods }) {
     const [categoryFilter, setCategoryFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
 
-    const { data, setData, post, put, processing, errors, reset } = useForm({
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         name: '',
         sku: '',
         barcode: '',
@@ -80,8 +80,13 @@ export default function Index({ finishedGoods }) {
             setPhotoPreview(null);
         };
 
+        // PHP can't parse multipart bodies on PUT requests, so spoof the method via a
+        // normal POST + `_method` field instead of calling put() directly (Inertia doesn't
+        // do this automatically for FormData that has no actual file in it).
+        transform((data) => (editing ? { ...data, _method: 'put' } : data));
+
         if (editing) {
-            put(route('finished-goods.update', editing.id), { onSuccess, forceFormData: true });
+            post(route('finished-goods.update', editing.id), { onSuccess, forceFormData: true });
         } else {
             post(route('finished-goods.store'), { onSuccess, forceFormData: true });
         }
@@ -359,7 +364,11 @@ export default function Index({ finishedGoods }) {
                                 </tr>
                             )}
                             {filtered.map((g, index) => (
-                                <tr key={g.id}>
+                                <tr
+                                    key={g.id}
+                                    onClick={() => router.visit(route('finished-goods.show', g.id))}
+                                    className="cursor-pointer hover:bg-hairline-soft"
+                                >
                                     <td className="px-4 py-3 text-mute">{index + 1}</td>
                                     <td className="px-4 py-3">
                                         {g.photo_url ? (
@@ -399,7 +408,7 @@ export default function Index({ finishedGoods }) {
                                             {g.is_active ? 'Aktif' : 'Nonaktif'}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3 text-right">
+                                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                                         <IconButton
                                             icon={Pencil}
                                             label="Edit"

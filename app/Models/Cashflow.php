@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Cashflow extends Model
 {
-    protected $fillable = ['user_id', 'bank_account_id', 'business_capital_id', 'operational_category_id', 'raw_material_purchase_id', 'finished_good_purchase_id', 'production_id', 'sale_id', 'date', 'type', 'source', 'category', 'amount', 'description'];
+    protected $fillable = ['user_id', 'bank_account_id', 'business_capital_id', 'operational_category_id', 'raw_material_purchase_id', 'finished_good_purchase_id', 'production_id', 'production_payment_id', 'sale_id', 'date', 'type', 'source', 'category', 'amount', 'description'];
 
     protected $casts = [
         'date' => 'date',

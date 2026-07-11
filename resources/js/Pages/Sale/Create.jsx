@@ -6,7 +6,7 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Head, router } from '@inertiajs/react';
-import { Trash2 } from 'lucide-react';
+import { ImageOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 function formatRupiah(value) {
@@ -145,6 +145,17 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                         onClick={() => addToCart(good)}
                                         className="flex flex-col items-start rounded-lg bg-canvas-elevated p-4 text-left shadow-card transition hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
                                     >
+                                        {good.photo_url ? (
+                                            <img
+                                                src={good.photo_url}
+                                                alt=""
+                                                className="mb-2 h-20 w-full rounded-md object-cover shadow-border"
+                                            />
+                                        ) : (
+                                            <div className="mb-2 flex h-20 w-full items-center justify-center rounded-md bg-hairline-soft text-faint">
+                                                <ImageOff className="h-6 w-6" />
+                                            </div>
+                                        )}
                                         <p className="text-[14px] font-medium text-ink">{good.name}</p>
                                         <p className="mt-1 text-[16px] font-semibold text-ink">
                                             {good.sell_price ? formatRupiah(good.sell_price) : 'Belum ada harga'}

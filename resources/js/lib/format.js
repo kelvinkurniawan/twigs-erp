@@ -19,3 +19,14 @@ export function formatDate(value) {
         year: 'numeric',
     }).format(new Date(value));
 }
+
+export function formatMonth(value) {
+    if (!value) return '-';
+
+    const [year, month] = value.split('-');
+
+    return new Intl.DateTimeFormat('id-ID', {
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date(Number(year), Number(month) - 1, 1));
+}

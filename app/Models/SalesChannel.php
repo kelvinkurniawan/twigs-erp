@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SalesChannel extends Model
 {
-    protected $fillable = ['user_id', 'name'];
+    protected $fillable = ['user_id', 'name', 'fee_percentage'];
+
+    protected $casts = [
+        'fee_percentage' => 'decimal:2',
+    ];
 
     public function user(): BelongsTo
     {

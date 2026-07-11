@@ -24,7 +24,9 @@ class PayProductionRequest extends FormRequest
                 'required',
                 Rule::exists('bank_accounts', 'id')->where('user_id', Auth::id()),
             ],
+            'amount' => ['required', 'numeric', 'min:0.01'],
             'paid_at' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 }

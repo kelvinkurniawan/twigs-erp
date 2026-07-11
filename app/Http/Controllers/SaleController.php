@@ -38,6 +38,7 @@ class SaleController extends Controller
                 'sell_price' => $good->sell_price,
                 'current_stock' => $good->currentStock(),
                 'avg_cost' => $good->avgCost(),
+                'photo_url' => $good->photoUrl(),
             ]),
         ]);
     }

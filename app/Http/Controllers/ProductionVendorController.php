@@ -11,7 +11,10 @@ class ProductionVendorController extends Controller
 {
     public function index()
     {
-        $vendors = Auth::user()->productionVendors()->with('productions')->orderBy('name')->get();
+        $vendors = Auth::user()->productionVendors()
+            ->with(['productions' => fn ($query) => $query->withSum('payments', 'amount')])
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('ProductionVendor/Index', [
             'vendors' => $vendors->map(fn (ProductionVendor $vendor) => [

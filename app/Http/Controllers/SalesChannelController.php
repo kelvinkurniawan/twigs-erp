@@ -37,6 +37,13 @@ class SalesChannelController extends Controller
         return redirect()->route('sales-channels.index');
     }
 
+    public function update(StoreSalesChannelRequest $request, SalesChannel $salesChannel)
+    {
+        $salesChannel->update($request->validated());
+
+        return redirect()->route('sales-channels.index');
+    }
+
     public function destroy(SalesChannel $salesChannel)
     {
         abort_if($salesChannel->sales()->exists(), 422, 'Kanal penjualan ini sudah punya transaksi, tidak bisa dihapus.');

@@ -25,7 +25,7 @@ class StoreFinishedGoodRequest extends FormRequest
                 'nullable', 'string', 'max:100',
                 Rule::unique('finished_goods', 'sku')
                     ->where('user_id', Auth::id())
-                    ->ignore($this->route('finishedGood')),
+                    ->ignore($this->route('finished_good')),
             ],
             'barcode' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],

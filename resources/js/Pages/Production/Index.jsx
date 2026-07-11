@@ -3,7 +3,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import Pagination from '@/Components/Pagination';
 import PrimaryButton from '@/Components/PrimaryButton';
-import ProductionStatusBadge from '@/Components/ProductionStatusBadge';
+import ProductionStatusBadge, { PaymentBadge } from '@/Components/ProductionStatusBadge';
 import SlideOver from '@/Components/SlideOver';
 import TextInput from '@/Components/TextInput';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
@@ -259,7 +259,10 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
                                         {p.cost_per_unit !== null ? formatRupiah(p.cost_per_unit) : '-'}
                                     </td>
                                     <td className="px-4 py-3">
-                                        <ProductionStatusBadge production={p} />
+                                        <div className="flex flex-wrap items-center gap-1">
+                                            <ProductionStatusBadge production={p} />
+                                            <PaymentBadge production={p} />
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
