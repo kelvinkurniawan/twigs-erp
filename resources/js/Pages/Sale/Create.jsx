@@ -66,7 +66,7 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
         setCart((prev) =>
             prev.map((c) => {
                 if (c.finished_good_id !== goodId) return c;
-                const clamped = Math.max(0.01, Math.min(quantity, c.current_stock));
+                const clamped = Math.min(Math.floor(quantity), Math.floor(c.current_stock));
                 return { ...c, quantity: clamped };
             })
         );
@@ -90,10 +90,11 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
     const grandSellTotal = lines.reduce((sum, l) => sum + l.sellTotal, 0);
     const grandHppTotal = lines.reduce((sum, l) => sum + l.hppTotal, 0);
     const grandMargin = grandSellTotal - grandHppTotal;
+    const hasZeroPrice = lines.some((l) => l.sell_unit_price <= 0);
 
     const submit = (e) => {
         e.preventDefault();
-        if (cart.length === 0) return;
+        if (cart.length === 0 || hasZeroPrice) return;
 
         setProcessing(true);
         router.post(
@@ -200,11 +201,16 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                         <div>
                                             <label className="text-[11px] text-mute">Jumlah ({line.unit})</label>
                                             <TextInput
-                                                type="number"
-                                                step="0.01"
+                                                type="text"
+                                                inputMode="numeric"
                                                 className="mt-1 w-full"
-                                                value={line.quantity}
-                                                onChange={(e) => updateQuantity(line.finished_good_id, Number(e.target.value) || 0)}
+                                                value={formatNumber(line.quantity)}
+                                                onChange={(e) =>
+                                                    updateQuantity(
+                                                        line.finished_good_id,
+                                                        Number(e.target.value.replace(/\D/g, '')) || 0
+                                                    )
+                                                }
                                             />
                                         </div>
                                         <div>
@@ -214,6 +220,9 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                                 value={line.sell_unit_price}
                                                 onChange={(value) => updateUnitPrice(line.finished_good_id, Number(value) || 0)}
                                             />
+                                            {line.sell_unit_price <= 0 && (
+                                                <p className="mt-1 text-[11px] text-error">Harga tidak boleh 0.</p>
+                                            )}
                                         </div>
                                     </div>
                                     <p className="text-right text-[13px] text-body">
@@ -318,7 +327,7 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
 
                         <InputError message={errors.items} className="mt-1" />
 
-                        <PrimaryButton disabled={processing || cart.length === 0} className="w-full">
+                        <PrimaryButton disabled={processing || cart.length === 0 || hasZeroPrice} className="w-full">
                             Simpan Transaksi
                         </PrimaryButton>
                     </div>

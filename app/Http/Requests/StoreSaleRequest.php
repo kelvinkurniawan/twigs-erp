@@ -39,8 +39,8 @@ class StoreSaleRequest extends FormRequest
                 'required',
                 Rule::exists('finished_goods', 'id')->where('user_id', Auth::id()),
             ],
-            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
-            'items.*.sell_unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.sell_unit_price' => ['required', 'numeric', 'min:1'],
         ];
     }
 }
