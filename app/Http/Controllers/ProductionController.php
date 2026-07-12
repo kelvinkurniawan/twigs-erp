@@ -105,6 +105,27 @@ class ProductionController extends Controller
         return redirect()->route('productions.show', $production);
     }
 
+    public function update(CompleteProductionRequest $request, Production $production)
+    {
+        abort_if($production->status !== 'completed', 422, 'Hanya produksi yang sudah selesai yang bisa diedit hasil jadinya.');
+
+        $newQuantity = (float) $request->validated('quantity_produced');
+        $delta = $newQuantity - (float) $production->quantity_produced;
+
+        if ($delta < 0 && $production->finishedGood->currentStock() + $delta < 0) {
+            throw ValidationException::withMessages([
+                'quantity_produced' => 'Jumlah hasil jadi tidak bisa dikurangi karena sudah ada barang yang terjual dari stok ini.',
+            ]);
+        }
+
+        $production->update([
+            'quantity_produced' => $newQuantity,
+            'completed_at' => $request->validated('completed_at'),
+        ]);
+
+        return redirect()->route('productions.show', $production);
+    }
+
     public function cancel(Production $production)
     {
         abort_if($production->status !== 'in_progress', 422, 'Hanya produksi yang sedang diproses yang bisa dibatalkan.');
@@ -128,6 +149,24 @@ class ProductionController extends Controller
                 'type' => 'out',
                 'source' => 'production',
                 'category' => 'Biaya Produksi',
+                'amount' => $payment->amount,
+                'description' => $payment->notes,
+            ]);
+        });
+
+        return redirect()->route('productions.show', $production);
+    }
+
+    public function updatePayment(PayProductionRequest $request, Production $production, ProductionPayment $payment)
+    {
+        abort_if($payment->production_id !== $production->id, 404);
+
+        DB::transaction(function () use ($request, $payment) {
+            $payment->update($request->validated());
+
+            $payment->cashflow()->update([
+                'bank_account_id' => $payment->bank_account_id,
+                'date' => $payment->paid_at,
                 'amount' => $payment->amount,
                 'description' => $payment->notes,
             ]);

@@ -54,10 +54,11 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
     Route::resource('raw-material-purchases', RawMaterialPurchaseController::class)->only(['index', 'store', 'destroy']);
     Route::resource('finished-goods', FinishedGoodController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
     Route::resource('finished-good-purchases', FinishedGoodPurchaseController::class)->only(['index', 'store', 'destroy']);
-    Route::resource('productions', ProductionController::class)->only(['index', 'show', 'store', 'destroy']);
+    Route::resource('productions', ProductionController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
     Route::patch('productions/{production}/complete', [ProductionController::class, 'complete'])->name('productions.complete');
     Route::patch('productions/{production}/cancel', [ProductionController::class, 'cancel'])->name('productions.cancel');
     Route::post('productions/{production}/payments', [ProductionController::class, 'pay'])->name('productions.payments.store');
+    Route::patch('productions/{production}/payments/{payment}', [ProductionController::class, 'updatePayment'])->name('productions.payments.update');
     Route::delete('productions/{production}/payments/{payment}', [ProductionController::class, 'destroyPayment'])->name('productions.payments.destroy');
     Route::resource('production-vendors', ProductionVendorController::class)->only(['index', 'store', 'destroy']);
 

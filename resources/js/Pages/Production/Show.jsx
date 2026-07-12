@@ -9,9 +9,13 @@ import TextInput from '@/Components/TextInput';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
 import { confirmDialog } from '@/lib/swal';
 import { Head, Link, useForm, router } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 
 export default function Show({ production, bankAccounts }) {
+    const [editingQuantity, setEditingQuantity] = useState(false);
+    const [editingPaymentId, setEditingPaymentId] = useState(null);
+
     const destroy = async () => {
         const confirmed = await confirmDialog({
             title: 'Hapus catatan produksi?',
@@ -56,6 +60,18 @@ export default function Show({ production, bankAccounts }) {
         completeForm.patch(route('productions.complete', production.id));
     };
 
+    const quantityForm = useForm({
+        quantity_produced: production.quantity_produced ?? '',
+        completed_at: production.completed_at?.slice(0, 10) ?? '',
+    });
+
+    const submitQuantity = (e) => {
+        e.preventDefault();
+        quantityForm.patch(route('productions.update', production.id), {
+            onSuccess: () => setEditingQuantity(false),
+        });
+    };
+
     const payForm = useForm({
         bank_account_id: bankAccounts[0]?.id ?? '',
         amount: '',
@@ -67,6 +83,30 @@ export default function Show({ production, bankAccounts }) {
         e.preventDefault();
         payForm.post(route('productions.payments.store', production.id), {
             onSuccess: () => payForm.reset('amount', 'notes'),
+        });
+    };
+
+    const editPaymentForm = useForm({
+        bank_account_id: '',
+        amount: '',
+        paid_at: '',
+        notes: '',
+    });
+
+    const startEditPayment = (payment) => {
+        editPaymentForm.setData({
+            bank_account_id: payment.bank_account_id,
+            amount: payment.amount,
+            paid_at: payment.paid_at?.slice(0, 10) ?? '',
+            notes: payment.notes ?? '',
+        });
+        setEditingPaymentId(payment.id);
+    };
+
+    const submitEditPayment = (e, payment) => {
+        e.preventDefault();
+        editPaymentForm.patch(route('productions.payments.update', [production.id, payment.id]), {
+            onSuccess: () => setEditingPaymentId(null),
         });
     };
 
@@ -112,7 +152,23 @@ export default function Show({ production, bankAccounts }) {
                             <p className="font-mono text-[11px] font-medium uppercase tracking-normal text-faint">
                                 Konversi
                             </p>
-                            <ProductionStatusBadge production={production} />
+                            <div className="flex items-center gap-2">
+                                {production.status === 'completed' && !editingQuantity && (
+                                    <IconButton
+                                        icon={Pencil}
+                                        label="Edit hasil jadi"
+                                        onClick={() => {
+                                            quantityForm.setData({
+                                                quantity_produced: production.quantity_produced ?? '',
+                                                completed_at: production.completed_at?.slice(0, 10) ?? '',
+                                            });
+                                            setEditingQuantity(true);
+                                        }}
+                                        className="text-mute hover:bg-hairline-soft hover:text-ink"
+                                    />
+                                )}
+                                <ProductionStatusBadge production={production} />
+                            </div>
                         </div>
                         <div className="mt-3 flex flex-wrap items-center gap-3 text-[16px] text-ink">
                             <span>
@@ -127,6 +183,52 @@ export default function Show({ production, bankAccounts }) {
                                 {production.finished_good.name}
                             </span>
                         </div>
+
+                        {editingQuantity && (
+                            <form
+                                onSubmit={submitQuantity}
+                                className="mt-4 grid grid-cols-1 gap-4 border-t border-hairline pt-4 sm:grid-cols-2"
+                            >
+                                <div>
+                                    <InputLabel
+                                        htmlFor="edit_quantity_produced"
+                                        value={`Jumlah Jadi (${production.finished_good.unit})`}
+                                    />
+                                    <TextInput
+                                        id="edit_quantity_produced"
+                                        type="number"
+                                        step="0.01"
+                                        className="mt-1 block w-full"
+                                        value={quantityForm.data.quantity_produced}
+                                        onChange={(e) => quantityForm.setData('quantity_produced', e.target.value)}
+                                    />
+                                    <InputError message={quantityForm.errors.quantity_produced} className="mt-1" />
+                                </div>
+
+                                <div>
+                                    <InputLabel htmlFor="edit_completed_at" value="Tanggal Selesai" />
+                                    <TextInput
+                                        id="edit_completed_at"
+                                        type="date"
+                                        className="mt-1 block w-full"
+                                        value={quantityForm.data.completed_at}
+                                        onChange={(e) => quantityForm.setData('completed_at', e.target.value)}
+                                    />
+                                    <InputError message={quantityForm.errors.completed_at} className="mt-1" />
+                                </div>
+
+                                <div className="flex gap-2 sm:col-span-2">
+                                    <PrimaryButton disabled={quantityForm.processing}>Simpan</PrimaryButton>
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingQuantity(false)}
+                                        className="rounded-md px-4 py-2 text-[14px] font-medium text-body hover:bg-hairline-soft"
+                                    >
+                                        Batal
+                                    </button>
+                                </div>
+                            </form>
+                        )}
 
                         <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-hairline pt-4 text-[14px] sm:grid-cols-3">
                             <div>
@@ -182,23 +284,103 @@ export default function Show({ production, bankAccounts }) {
 
                         {production.payments.length > 0 && (
                             <div className="mt-4 divide-y divide-hairline border-t border-hairline">
-                                {production.payments.map((payment) => (
-                                    <div key={payment.id} className="flex items-center justify-between py-3 text-[14px]">
-                                        <div>
-                                            <p className="text-ink">{formatRupiah(payment.amount)}</p>
-                                            <p className="text-mute">
-                                                {formatDate(payment.paid_at)} · {payment.bank_account.bank_name}
-                                                {payment.notes ? ` · ${payment.notes}` : ''}
-                                            </p>
+                                {production.payments.map((payment) =>
+                                    editingPaymentId === payment.id ? (
+                                        <form
+                                            key={payment.id}
+                                            onSubmit={(e) => submitEditPayment(e, payment)}
+                                            className="space-y-4 py-4"
+                                        >
+                                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                <div>
+                                                    <InputLabel htmlFor={`edit_amount_${payment.id}`} value="Jumlah (Rp)" />
+                                                    <CurrencyInput
+                                                        id={`edit_amount_${payment.id}`}
+                                                        className="mt-1 block w-full"
+                                                        value={editPaymentForm.data.amount}
+                                                        onChange={(value) => editPaymentForm.setData('amount', value)}
+                                                    />
+                                                    <InputError message={editPaymentForm.errors.amount} className="mt-1" />
+                                                </div>
+
+                                                <div>
+                                                    <InputLabel htmlFor={`edit_bank_account_id_${payment.id}`} value="Rekening Sumber" />
+                                                    <select
+                                                        id={`edit_bank_account_id_${payment.id}`}
+                                                        className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                                                        value={editPaymentForm.data.bank_account_id}
+                                                        onChange={(e) => editPaymentForm.setData('bank_account_id', e.target.value)}
+                                                    >
+                                                        {bankAccounts.map((a) => (
+                                                            <option key={a.id} value={a.id}>
+                                                                {a.bank_name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                    <InputError message={editPaymentForm.errors.bank_account_id} className="mt-1" />
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <InputLabel htmlFor={`edit_paid_at_${payment.id}`} value="Tanggal Bayar" />
+                                                <TextInput
+                                                    id={`edit_paid_at_${payment.id}`}
+                                                    type="date"
+                                                    className="mt-1 block w-full"
+                                                    value={editPaymentForm.data.paid_at}
+                                                    onChange={(e) => editPaymentForm.setData('paid_at', e.target.value)}
+                                                />
+                                                <InputError message={editPaymentForm.errors.paid_at} className="mt-1" />
+                                            </div>
+
+                                            <div>
+                                                <InputLabel htmlFor={`edit_notes_${payment.id}`} value="Keterangan (opsional)" />
+                                                <TextInput
+                                                    id={`edit_notes_${payment.id}`}
+                                                    className="mt-1 block w-full"
+                                                    value={editPaymentForm.data.notes}
+                                                    onChange={(e) => editPaymentForm.setData('notes', e.target.value)}
+                                                />
+                                                <InputError message={editPaymentForm.errors.notes} className="mt-1" />
+                                            </div>
+
+                                            <div className="flex gap-2">
+                                                <PrimaryButton disabled={editPaymentForm.processing}>Simpan</PrimaryButton>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setEditingPaymentId(null)}
+                                                    className="rounded-md px-4 py-2 text-[14px] font-medium text-body hover:bg-hairline-soft"
+                                                >
+                                                    Batal
+                                                </button>
+                                            </div>
+                                        </form>
+                                    ) : (
+                                        <div key={payment.id} className="flex items-center justify-between py-3 text-[14px]">
+                                            <div>
+                                                <p className="text-ink">{formatRupiah(payment.amount)}</p>
+                                                <p className="text-mute">
+                                                    {formatDate(payment.paid_at)} · {payment.bank_account.bank_name}
+                                                    {payment.notes ? ` · ${payment.notes}` : ''}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <IconButton
+                                                    icon={Pencil}
+                                                    label="Edit pembayaran"
+                                                    onClick={() => startEditPayment(payment)}
+                                                    className="text-mute hover:bg-hairline-soft hover:text-ink"
+                                                />
+                                                <IconButton
+                                                    icon={Trash2}
+                                                    label="Hapus pembayaran"
+                                                    onClick={() => deletePayment(payment)}
+                                                    className="text-error hover:bg-error/10"
+                                                />
+                                            </div>
                                         </div>
-                                        <IconButton
-                                            icon={Trash2}
-                                            label="Hapus pembayaran"
-                                            onClick={() => deletePayment(payment)}
-                                            className="text-error hover:bg-error/10"
-                                        />
-                                    </div>
-                                ))}
+                                    )
+                                )}
                             </div>
                         )}
 
