@@ -101,7 +101,7 @@ class SaleController extends Controller
 
             $salesChannel = SalesChannel::findOrFail($request->validated('sales_channel_id'));
             $sellTotal = $lineItems->sum('sell_total');
-            $feeTotal = round($sellTotal * $salesChannel->fee_percentage / 100, 2);
+            $feeTotal = (float) $request->validated('fee_total', 0);
 
             $sale = Auth::user()->sales()->create([
                 'bank_account_id' => $request->validated('bank_account_id'),

@@ -114,12 +114,7 @@ export default function Show({ sale }) {
                                 </div>
                                 {Number(sale.fee_total) > 0 && (
                                     <div className="flex justify-between">
-                                        <dt className="text-mute">
-                                            Potongan Admin
-                                            {Number(sale.sales_channel.fee_percentage) > 0
-                                                ? ` (${Number(sale.sales_channel.fee_percentage)}%)`
-                                                : ''}
-                                        </dt>
+                                        <dt className="text-mute">Potongan Biaya</dt>
                                         <dd className="text-body">-{formatRupiah(sale.fee_total)}</dd>
                                     </div>
                                 )}

@@ -33,6 +33,7 @@ class StoreSaleRequest extends FormRequest
                 Rule::exists('sales_channels', 'id')->where('user_id', Auth::id()),
             ],
             'date' => ['required', 'date'],
+            'fee_total' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.finished_good_id' => [

@@ -30,6 +30,7 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
         customer_id: '',
         sales_channel_id: defaultChannel?.id ?? '',
         bank_account_id: bankAccounts[0]?.id ?? '',
+        fee_total: '',
         notes: '',
     });
     const [errors, setErrors] = useState({});
@@ -93,7 +94,8 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
 
     const selectedChannel = salesChannels.find((c) => c.id === Number(form.sales_channel_id));
     const feeRate = Number(selectedChannel?.fee_percentage ?? 0);
-    const feeTotal = (grandSellTotal * feeRate) / 100;
+    const suggestedFee = (grandSellTotal * feeRate) / 100;
+    const feeTotal = Number(form.fee_total) || 0;
     const grandMargin = grandSellTotal - grandHppTotal - feeTotal;
 
     const submit = (e) => {
@@ -105,6 +107,7 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
             route('sales.store'),
             {
                 ...form,
+                fee_total: feeTotal,
                 items: cart.map((c) => ({
                     finished_good_id: c.finished_good_id,
                     quantity: c.quantity,
@@ -245,12 +248,20 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                 <span>HPP</span>
                                 <span>{formatRupiah(grandHppTotal)}</span>
                             </p>
+                            <div className="flex items-center justify-between gap-2">
+                                <span>Potongan Biaya (Rp)</span>
+                                <CurrencyInput
+                                    className="w-32 text-right"
+                                    value={form.fee_total}
+                                    onChange={(value) => setForm({ ...form, fee_total: value })}
+                                />
+                            </div>
                             {feeRate > 0 && (
-                                <p className="flex justify-between text-body">
-                                    <span>Potongan Admin ({feeRate}%)</span>
-                                    <span>-{formatRupiah(feeTotal)}</span>
+                                <p className="text-right text-[12px] text-mute">
+                                    Estimasi kanal ini: {formatRupiah(suggestedFee)} ({feeRate}%)
                                 </p>
                             )}
+                            <InputError message={errors.fee_total} className="text-right" />
                             <p className={`flex justify-between font-semibold ${grandMargin < 0 ? 'text-error' : 'text-ink'}`}>
                                 <span>Margin Bersih</span>
                                 <span>{formatRupiah(grandMargin)}</span>
