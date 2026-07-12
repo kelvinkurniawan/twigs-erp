@@ -71,6 +71,7 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
     Route::get('/profit-loss', [ProfitLossController::class, 'index'])->name('profit-loss.index');
     Route::get('/balance-sheet', [BalanceSheetController::class, 'index'])->name('balance-sheet.index');
     Route::get('/reports/sales', [SalesReportController::class, 'index'])->name('reports.sales.index');
+    Route::get('/reports/sales/products', [SalesReportController::class, 'products'])->name('reports.sales.products');
     Route::get('/reports/sales/{month}', [SalesReportController::class, 'show'])->name('reports.sales.show');
     Route::get('/reports/inventory', [InventoryReportController::class, 'index'])->name('reports.inventory.index');
 });

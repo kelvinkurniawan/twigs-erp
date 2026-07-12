@@ -1,6 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatMonth, formatNumber, formatRupiah } from '@/lib/format';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 
 export default function Index({ months }) {
@@ -10,13 +10,21 @@ export default function Index({ months }) {
     return (
         <AuthenticatedLayout
             header={
-                <div>
-                    <p className="font-mono text-[12px] font-medium uppercase tracking-normal text-mute">
-                        Laporan
-                    </p>
-                    <h2 className="mt-2 text-[32px] font-semibold leading-[40px] tracking-[-1.28px] text-ink">
-                        Laporan Penjualan
-                    </h2>
+                <div className="flex items-center justify-between">
+                    <div>
+                        <p className="font-mono text-[12px] font-medium uppercase tracking-normal text-mute">
+                            Laporan
+                        </p>
+                        <h2 className="mt-2 text-[32px] font-semibold leading-[40px] tracking-[-1.28px] text-ink">
+                            Laporan Penjualan
+                        </h2>
+                    </div>
+                    <Link
+                        href={route('reports.sales.products')}
+                        className="inline-flex h-9 items-center rounded-md bg-canvas-elevated px-4 text-[14px] font-medium text-ink shadow-border hover:bg-hairline-soft"
+                    >
+                        Per Produk
+                    </Link>
                 </div>
             }
         >

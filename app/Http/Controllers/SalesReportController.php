@@ -2,11 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SaleItem;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 class SalesReportController extends Controller
 {
+    public function products()
+    {
+        $products = SaleItem::whereHas('sale', fn ($query) => $query->where('user_id', Auth::id()))
+            ->with('finishedGood:id,name,unit')
+            ->selectRaw('finished_good_id, SUM(quantity) as quantity, SUM(sell_total) as sell_total, SUM(hpp_total) as hpp_total, SUM(margin_total) as margin_total')
+            ->groupBy('finished_good_id')
+            ->get()
+            ->sortByDesc(fn ($row) => (float) $row->margin_total)
+            ->values();
+
+        return Inertia::render('Reports/Sales/Products', [
+            'products' => $products,
+            'totalSell' => (float) $products->sum('sell_total'),
+            'totalHpp' => (float) $products->sum('hpp_total'),
+            'totalMargin' => (float) $products->sum('margin_total'),
+        ]);
+    }
+
     public function index()
     {
         $months = Auth::user()->sales()
