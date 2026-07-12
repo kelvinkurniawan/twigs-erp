@@ -248,20 +248,12 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                 <span>HPP</span>
                                 <span>{formatRupiah(grandHppTotal)}</span>
                             </p>
-                            <div className="flex items-center justify-between gap-2">
-                                <span>Potongan Biaya (Rp)</span>
-                                <CurrencyInput
-                                    className="w-32 text-right"
-                                    value={form.fee_total}
-                                    onChange={(value) => setForm({ ...form, fee_total: value })}
-                                />
-                            </div>
-                            {feeRate > 0 && (
-                                <p className="text-right text-[12px] text-mute">
-                                    Estimasi kanal ini: {formatRupiah(suggestedFee)} ({feeRate}%)
+                            {feeTotal > 0 && (
+                                <p className="flex justify-between text-body">
+                                    <span>Potongan Biaya</span>
+                                    <span>-{formatRupiah(feeTotal)}</span>
                                 </p>
                             )}
-                            <InputError message={errors.fee_total} className="text-right" />
                             <p className={`flex justify-between font-semibold ${grandMargin < 0 ? 'text-error' : 'text-ink'}`}>
                                 <span>Margin Bersih</span>
                                 <span>{formatRupiah(grandMargin)}</span>
@@ -285,6 +277,22 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                 ))}
                             </select>
                             <InputError message={errors.sales_channel_id} className="mt-1" />
+                        </div>
+
+                        <div>
+                            <InputLabel htmlFor="fee_total" value="Potongan Biaya (Rp, opsional)" />
+                            <CurrencyInput
+                                id="fee_total"
+                                className="mt-1 block w-full"
+                                value={form.fee_total}
+                                onChange={(value) => setForm({ ...form, fee_total: value })}
+                            />
+                            {feeRate > 0 && (
+                                <p className="mt-1 text-[12px] text-mute">
+                                    Estimasi potongan kanal ini: {formatRupiah(suggestedFee)} ({feeRate}%)
+                                </p>
+                            )}
+                            <InputError message={errors.fee_total} className="mt-1" />
                         </div>
 
                         <div>
