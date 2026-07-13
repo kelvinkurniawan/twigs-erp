@@ -2,16 +2,14 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("ALTER TABLE cashflows MODIFY source ENUM('capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production', 'sale') NOT NULL DEFAULT 'other'");
-
         Schema::table('cashflows', function (Blueprint $table) {
+            $table->enum('source', ['capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production', 'sale'])->default('other')->change();
             $table->foreignId('sale_id')->nullable()->after('production_id')->constrained()->cascadeOnDelete();
         });
     }
@@ -20,8 +18,7 @@ return new class extends Migration
     {
         Schema::table('cashflows', function (Blueprint $table) {
             $table->dropConstrainedForeignId('sale_id');
+            $table->enum('source', ['capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production'])->default('other')->change();
         });
-
-        DB::statement("ALTER TABLE cashflows MODIFY source ENUM('capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production') NOT NULL DEFAULT 'other'");
     }
 };

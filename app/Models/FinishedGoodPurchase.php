@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class FinishedGoodPurchase extends Model
 {
+    use BelongsToUser;
+
     protected $fillable = ['user_id', 'bank_account_id', 'finished_good_id', 'date', 'quantity', 'total_price', 'unit_cost', 'notes'];
 
     protected $casts = [

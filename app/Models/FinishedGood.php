@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,8 @@ use Illuminate\Support\Facades\Storage;
 
 class FinishedGood extends Model
 {
+    use BelongsToUser;
+
     protected $fillable = [
         'user_id', 'name', 'sku', 'barcode', 'category', 'unit',
         'sell_price', 'min_stock', 'is_active', 'photo_path', 'notes',

@@ -1,17 +1,22 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("ALTER TABLE cashflows MODIFY source ENUM('capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production', 'sale', 'other_income') NOT NULL DEFAULT 'other'");
+        Schema::table('cashflows', function (Blueprint $table) {
+            $table->enum('source', ['capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production', 'sale', 'other_income'])->default('other')->change();
+        });
     }
 
     public function down(): void
     {
-        DB::statement("ALTER TABLE cashflows MODIFY source ENUM('capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production', 'sale') NOT NULL DEFAULT 'other'");
+        Schema::table('cashflows', function (Blueprint $table) {
+            $table->enum('source', ['capital', 'operational', 'other', 'raw_material_purchase', 'finished_goods_purchase', 'production', 'sale'])->default('other')->change();
+        });
     }
 };

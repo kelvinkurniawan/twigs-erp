@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import CurrencyInput from '@/Components/CurrencyInput';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import Pagination from '@/Components/Pagination';
@@ -27,6 +28,7 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
     const { data, setData, post, processing, errors, reset } = useForm({
         raw_material_id: rawMaterials[0]?.id ?? '',
         production_vendor_id: '',
+        agreed_vendor_cost: '',
         quantity_used: '',
         finished_good_id: finishedGoods[0]?.id ?? '',
         date: new Date().toISOString().slice(0, 10),
@@ -37,7 +39,7 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
         e.preventDefault();
         post(route('productions.store'), {
             onSuccess: () => {
-                reset('quantity_used', 'notes');
+                reset('quantity_used', 'agreed_vendor_cost', 'notes');
                 setShowForm(false);
             },
         });
@@ -155,6 +157,20 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
                                     ))}
                                 </select>
                                 <InputError message={errors.production_vendor_id} className="mt-1" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="agreed_vendor_cost" value="Estimasi Biaya Vendor (opsional)" />
+                                <CurrencyInput
+                                    id="agreed_vendor_cost"
+                                    className="mt-1 block w-full"
+                                    value={data.agreed_vendor_cost}
+                                    onChange={(value) => setData('agreed_vendor_cost', value)}
+                                />
+                                <p className="mt-1 text-[12px] text-mute">
+                                    Biaya yang disepakati dengan vendor — dipakai untuk hitung utang usaha di Neraca.
+                                </p>
+                                <InputError message={errors.agreed_vendor_cost} className="mt-1" />
                             </div>
 
                             <div>

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OperationalCategory extends Model
 {
+    use BelongsToUser;
+
     protected $fillable = ['user_id', 'parent_id', 'name'];
 
     public function user(): BelongsTo

@@ -259,6 +259,24 @@ export default function Show({ production, bankAccounts }) {
                                     {production.cost_per_unit !== null ? formatRupiah(production.cost_per_unit) : '-'}
                                 </dd>
                             </div>
+                            {production.agreed_vendor_cost !== null && (
+                                <>
+                                    <div>
+                                        <dt className="text-mute">Estimasi Biaya Vendor</dt>
+                                        <dd className="mt-1 text-ink">{formatRupiah(production.agreed_vendor_cost)}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-mute">Sisa Utang ke Vendor</dt>
+                                        <dd className="mt-1 font-medium text-ink">
+                                            {formatRupiah(
+                                                production.status === 'cancelled'
+                                                    ? 0
+                                                    : Math.max(0, production.agreed_vendor_cost - totalPaid)
+                                            )}
+                                        </dd>
+                                    </div>
+                                </>
+                            )}
                         </dl>
 
                         {production.notes && (

@@ -11,12 +11,11 @@ return new class extends Migration
     {
         Schema::table('productions', function (Blueprint $table) {
             $table->timestamp('paid_at')->nullable()->after('completed_at');
+            $table->unsignedBigInteger('bank_account_id')->nullable()->change();
+            $table->decimal('quantity_produced', 15, 2)->nullable()->change();
+            $table->decimal('production_cost_total', 15, 2)->nullable()->change();
+            $table->decimal('cost_per_unit', 15, 2)->nullable()->change();
         });
-
-        DB::statement('ALTER TABLE productions MODIFY bank_account_id BIGINT UNSIGNED NULL');
-        DB::statement('ALTER TABLE productions MODIFY quantity_produced DECIMAL(15,2) NULL');
-        DB::statement('ALTER TABLE productions MODIFY production_cost_total DECIMAL(15,2) NULL');
-        DB::statement('ALTER TABLE productions MODIFY cost_per_unit DECIMAL(15,2) NULL');
 
         // backfill: productions already completed before this migration were paid at creation time
         DB::statement("UPDATE productions SET paid_at = completed_at WHERE status = 'completed'");
@@ -26,11 +25,10 @@ return new class extends Migration
     {
         Schema::table('productions', function (Blueprint $table) {
             $table->dropColumn('paid_at');
+            $table->unsignedBigInteger('bank_account_id')->nullable(false)->change();
+            $table->decimal('quantity_produced', 15, 2)->nullable(false)->change();
+            $table->decimal('production_cost_total', 15, 2)->nullable(false)->change();
+            $table->decimal('cost_per_unit', 15, 2)->nullable(false)->change();
         });
-
-        DB::statement('ALTER TABLE productions MODIFY bank_account_id BIGINT UNSIGNED NOT NULL');
-        DB::statement('ALTER TABLE productions MODIFY quantity_produced DECIMAL(15,2) NOT NULL');
-        DB::statement('ALTER TABLE productions MODIFY production_cost_total DECIMAL(15,2) NOT NULL');
-        DB::statement('ALTER TABLE productions MODIFY cost_per_unit DECIMAL(15,2) NOT NULL');
     }
 };

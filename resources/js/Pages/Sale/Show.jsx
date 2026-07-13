@@ -3,7 +3,7 @@ import IconButton from '@/Components/IconButton';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
 import { confirmDialog } from '@/lib/swal';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
 
 export default function Show({ sale }) {
     const destroy = async () => {
@@ -42,6 +42,13 @@ export default function Show({ sale }) {
                             onClick={() => window.print()}
                             className="text-ink hover:bg-hairline-soft"
                         />
+                        <Link href={route('sales.edit', sale.id)}>
+                            <IconButton
+                                icon={Pencil}
+                                label="Edit"
+                                className="text-ink hover:bg-hairline-soft"
+                            />
+                        </Link>
                         <IconButton
                             icon={Trash2}
                             label="Hapus"

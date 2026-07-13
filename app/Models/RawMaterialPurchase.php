@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RawMaterialPurchase extends Model
 {
+    use BelongsToUser;
+
     protected $fillable = ['user_id', 'bank_account_id', 'raw_material_id', 'date', 'quantity', 'unit_price', 'total_price', 'notes'];
 
     protected $casts = [

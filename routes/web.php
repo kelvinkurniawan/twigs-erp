@@ -64,7 +64,7 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
 
     Route::resource('customers', CustomerController::class)->only(['index', 'store', 'destroy']);
     Route::resource('sales-channels', SalesChannelController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::resource('sales', SaleController::class)->only(['index', 'create', 'show', 'store', 'destroy']);
+    Route::resource('sales', SaleController::class)->only(['index', 'create', 'show', 'store', 'edit', 'update', 'destroy']);
 
     Route::get('/cashflows', [CashflowController::class, 'index'])->name('cashflows.index');
     Route::get('/cashflows/{bankAccount}', [CashflowController::class, 'show'])->name('cashflows.show');

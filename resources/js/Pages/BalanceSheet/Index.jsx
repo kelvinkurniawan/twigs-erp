@@ -9,7 +9,7 @@ function formatRupiah(value) {
     }).format(value);
 }
 
-export default function Index({ assetGroups, totalAssets, totalCapital, retainedEarnings }) {
+export default function Index({ assetGroups, totalAssets, liabilityGroups, totalLiabilities, totalCapital, retainedEarnings }) {
     return (
         <AuthenticatedLayout
             header={
@@ -27,9 +27,8 @@ export default function Index({ assetGroups, totalAssets, totalCapital, retained
 
             <div className="p-4 sm:p-6 lg:p-8">
                 <p className="mb-6 text-[14px] text-mute">
-                    Dihitung dari saldo rekening bank, nilai persediaan (stok x HPP rata-rata), dan modal usaha yang
-                    tercatat. Belum mencakup kewajiban (utang) — tambahkan modul kewajiban bila diperlukan pelaporan
-                    yang lebih lengkap.
+                    Dihitung dari saldo rekening bank, nilai persediaan (stok x HPP rata-rata), modal usaha, dan
+                    kewajiban (pinjaman &amp; utang produksi ke vendor) yang tercatat.
                 </p>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -66,25 +65,57 @@ export default function Index({ assetGroups, totalAssets, totalCapital, retained
                         </div>
                     </div>
 
-                    <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
-                        <h3 className="text-[20px] font-semibold leading-[28px] tracking-[-0.4px] text-ink">
-                            Modal &amp; Kewajiban
-                        </h3>
+                    <div className="space-y-6">
+                        <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
+                            <h3 className="text-[20px] font-semibold leading-[28px] tracking-[-0.4px] text-ink">
+                                Kewajiban
+                            </h3>
 
-                        <div className="mt-4 divide-y divide-hairline">
-                            <div className="flex justify-between py-3 text-[14px]">
-                                <span className="text-body">Modal Usaha</span>
-                                <span className="text-ink">{formatRupiah(totalCapital)}</span>
+                            <div className="mt-4 space-y-4">
+                                {liabilityGroups.map((group) => (
+                                    <div key={group.name}>
+                                        <div className="flex justify-between text-[14px] font-semibold text-ink">
+                                            <span>{group.name}</span>
+                                            <span>{formatRupiah(group.total)}</span>
+                                        </div>
+                                        <div className="mt-1 divide-y divide-hairline border-t border-hairline">
+                                            {group.items.map((item) => (
+                                                <div key={item.name} className="flex justify-between py-2 pl-4 text-[14px]">
+                                                    <span className="text-body">{item.name}</span>
+                                                    <span className="text-body">{formatRupiah(item.balance)}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
-                            <div className="flex justify-between py-3 text-[14px]">
-                                <span className="text-body">Laba Ditahan (Arus Kas)</span>
-                                <span className="text-ink">{formatRupiah(retainedEarnings)}</span>
+
+                            <div className="mt-2 flex justify-between border-t border-ink pt-4 text-[16px] font-semibold text-ink">
+                                <span>Total Kewajiban</span>
+                                <span>{formatRupiah(totalLiabilities)}</span>
                             </div>
                         </div>
 
-                        <div className="mt-2 flex justify-between border-t border-ink pt-4 text-[16px] font-semibold text-ink">
-                            <span>Total Modal &amp; Kewajiban</span>
-                            <span>{formatRupiah(totalCapital + retainedEarnings)}</span>
+                        <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
+                            <h3 className="text-[20px] font-semibold leading-[28px] tracking-[-0.4px] text-ink">
+                                Modal
+                            </h3>
+
+                            <div className="mt-4 divide-y divide-hairline">
+                                <div className="flex justify-between py-3 text-[14px]">
+                                    <span className="text-body">Modal Usaha</span>
+                                    <span className="text-ink">{formatRupiah(totalCapital)}</span>
+                                </div>
+                                <div className="flex justify-between py-3 text-[14px]">
+                                    <span className="text-body">Laba Ditahan (Arus Kas)</span>
+                                    <span className="text-ink">{formatRupiah(retainedEarnings)}</span>
+                                </div>
+                            </div>
+
+                            <div className="mt-2 flex justify-between border-t border-ink pt-4 text-[16px] font-semibold text-ink">
+                                <span>Total Kewajiban &amp; Modal</span>
+                                <span>{formatRupiah(totalLiabilities + totalCapital + retainedEarnings)}</span>
+                            </div>
                         </div>
                     </div>
                 </div>

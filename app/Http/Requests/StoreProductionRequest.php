@@ -33,6 +33,7 @@ class StoreProductionRequest extends FormRequest
                 'nullable',
                 Rule::exists('production_vendors', 'id')->where('user_id', Auth::id()),
             ],
+            'agreed_vendor_cost' => ['nullable', 'numeric', 'min:0'],
             'date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
