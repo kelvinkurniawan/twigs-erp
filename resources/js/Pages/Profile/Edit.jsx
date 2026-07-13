@@ -3,8 +3,9 @@ import { Head } from '@inertiajs/react';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
+import UpdateStoreProfileForm from './Partials/UpdateStoreProfileForm';
 
-export default function Edit({ mustVerifyEmail, status }) {
+export default function Edit({ mustVerifyEmail, status, storeProfile }) {
     return (
         <AuthenticatedLayout
             header={
@@ -23,6 +24,10 @@ export default function Edit({ mustVerifyEmail, status }) {
                             status={status}
                             className="max-w-xl"
                         />
+                    </div>
+
+                    <div className="rounded-lg bg-canvas-elevated p-4 shadow-card sm:p-8">
+                        <UpdateStoreProfileForm storeProfile={storeProfile} />
                     </div>
 
                     <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Http\Requests\UpdateStoreProfileRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,10 +20,35 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'storeProfile' => [
+                'name' => $user->store_name,
+                'logo_url' => $user->storeLogoUrl(),
+                'receipt_note' => $user->receipt_note,
+            ],
         ]);
+    }
+
+    public function updateStore(UpdateStoreProfileRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->safe()->only(['store_name', 'receipt_note']);
+
+        if ($request->hasFile('logo')) {
+            if ($user->store_logo_path) {
+                Storage::disk('public')->delete($user->store_logo_path);
+            }
+
+            $data['store_logo_path'] = $request->file('logo')->store('store-logos', 'public');
+        }
+
+        $user->update($data);
+
+        return Redirect::route('profile.edit');
     }
 
     /**

@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'store_name', 'store_logo_path', 'receipt_note'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -94,5 +95,15 @@ class User extends Authenticatable
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class);
+    }
+
+    public function storeName(): string
+    {
+        return $this->store_name ?: $this->name;
+    }
+
+    public function storeLogoUrl(): ?string
+    {
+        return $this->store_logo_path ? Storage::url($this->store_logo_path) : null;
     }
 }

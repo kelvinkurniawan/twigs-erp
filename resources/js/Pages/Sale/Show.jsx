@@ -1,11 +1,12 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import IconButton from '@/Components/IconButton';
+import ReceiptPreview from '@/Components/ReceiptPreview';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
 import { confirmDialog } from '@/lib/swal';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
 
-export default function Show({ sale }) {
+export default function Show({ sale, storeProfile }) {
     const destroy = async () => {
         const confirmed = await confirmDialog({
             title: 'Hapus transaksi penjualan ini?',
@@ -137,58 +138,31 @@ export default function Show({ sale }) {
                 </div>
             </div>
 
-            <Nota sale={sale} />
+            <Nota sale={sale} storeProfile={storeProfile} />
         </AuthenticatedLayout>
     );
 }
 
-function Nota({ sale }) {
+function Nota({ sale, storeProfile }) {
+    const items = sale.items.map((item) => ({
+        id: item.id,
+        label: `${formatNumber(item.quantity)} ${item.finished_good.unit} ${item.finished_good.name} @ ${formatRupiah(item.sell_unit_price)}`,
+        total: item.sell_total,
+    }));
+
     return (
         <div className="hidden print:block print:p-8">
-            <div className="mx-auto max-w-md text-[13px] text-ink">
-                <div className="text-center">
-                    <p className="text-[16px] font-semibold">{sale.user.name}</p>
-                    <p className="mt-1 text-mute">Nota Penjualan</p>
-                </div>
-
-                <div className="mt-4 space-y-1 border-y border-hairline py-3">
-                    <div className="flex justify-between">
-                        <span className="text-mute">Tanggal</span>
-                        <span>{formatDate(sale.date)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                        <span className="text-mute">Pelanggan</span>
-                        <span>{sale.customer?.name ?? '-'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                        <span className="text-mute">Kanal</span>
-                        <span>{sale.sales_channel.name}</span>
-                    </div>
-                </div>
-
-                <div className="mt-3 space-y-2">
-                    {sale.items.map((item) => (
-                        <div key={item.id} className="flex justify-between">
-                            <span>
-                                {formatNumber(item.quantity)} {item.finished_good.unit}{' '}
-                                {item.finished_good.name} @ {formatRupiah(item.sell_unit_price)}
-                            </span>
-                            <span>{formatRupiah(item.sell_total)}</span>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="mt-3 flex justify-between border-t border-hairline pt-3 text-[14px] font-semibold">
-                    <span>Total</span>
-                    <span>{formatRupiah(sale.sell_total)}</span>
-                </div>
-
-                {sale.notes && (
-                    <p className="mt-3 border-t border-hairline pt-3 text-mute">{sale.notes}</p>
-                )}
-
-                <p className="mt-6 text-center text-mute">Terima kasih</p>
-            </div>
+            <ReceiptPreview
+                storeName={storeProfile.name || sale.user.name}
+                logoUrl={storeProfile.logo_url}
+                date={formatDate(sale.date)}
+                customerName={sale.customer?.name}
+                channelName={sale.sales_channel.name}
+                items={items}
+                total={sale.sell_total}
+                notes={sale.notes}
+                footerNote={storeProfile.receipt_note || 'Terima kasih'}
+            />
         </div>
     );
 }

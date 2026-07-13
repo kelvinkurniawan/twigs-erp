@@ -35,6 +35,7 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profile/store', [ProfileController::class, 'updateStore'])->name('profile.store.update');
 
     Route::resource('bank-accounts', BankAccountController::class)->only(['index', 'store', 'destroy']);
     Route::resource('business-capital', BusinessCapitalController::class)->only(['index', 'store', 'destroy']);

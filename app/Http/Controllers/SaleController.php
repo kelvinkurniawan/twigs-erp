@@ -57,8 +57,15 @@ class SaleController extends Controller
             'items.finishedGood:id,name,unit',
         ]);
 
+        $user = Auth::user();
+
         return Inertia::render('Sale/Show', [
             'sale' => $sale,
+            'storeProfile' => [
+                'name' => $user->storeName(),
+                'logo_url' => $user->storeLogoUrl(),
+                'receipt_note' => $user->receipt_note,
+            ],
         ]);
     }
 
