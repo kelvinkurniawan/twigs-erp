@@ -208,36 +208,19 @@ function useNavigationGroups() {
                     href: route("sales-channels.index"),
                     current: route().current("sales-channels.*"),
                 },
-                { name: "Pembelian", icon: icons.bag },
-                { name: "Produk", icon: icons.box },
-                { name: "Supplier", icon: icons.truck },
             ],
         },
     ];
 }
 
-function SidebarLink({ item }) {
+function SidebarLink({ item, onNavigate }) {
     const base =
         "flex items-center gap-3 rounded-sm px-3 py-2 text-[14px] font-medium transition duration-150 ease-in-out";
-
-    if (!item.href) {
-        return (
-            <div
-                className={`${base} cursor-not-allowed text-faint`}
-                title="Segera hadir"
-            >
-                <Icon path={item.icon} />
-                {item.name}
-                <span className="ml-auto rounded-sm bg-hairline-soft px-1.5 py-0.5 text-[10px] uppercase text-mute">
-                    Segera
-                </span>
-            </div>
-        );
-    }
 
     return (
         <Link
             href={item.href}
+            onClick={onNavigate}
             className={`${base} ${
                 item.current
                     ? "bg-ink text-white"
@@ -250,7 +233,7 @@ function SidebarLink({ item }) {
     );
 }
 
-function NavGroup({ group }) {
+function NavGroup({ group, onNavigate }) {
     const sections = group.sections ?? [group.items];
     const [open, setOpen] = useState(() =>
         sections.flat().some((item) => item.current),
@@ -260,7 +243,7 @@ function NavGroup({ group }) {
         return (
             <div className="space-y-1">
                 {sections.flat().map((item) => (
-                    <SidebarLink key={item.name} item={item} />
+                    <SidebarLink key={item.name} item={item} onNavigate={onNavigate} />
                 ))}
             </div>
         );
@@ -298,7 +281,7 @@ function NavGroup({ group }) {
                             }
                         >
                             {sectionItems.map((item) => (
-                                <SidebarLink key={item.name} item={item} />
+                                <SidebarLink key={item.name} item={item} onNavigate={onNavigate} />
                             ))}
                         </div>
                     ))}
@@ -308,7 +291,7 @@ function NavGroup({ group }) {
     );
 }
 
-function SidebarContent() {
+function SidebarContent({ onNavigate }) {
     const groups = useNavigationGroups();
 
     return (
@@ -320,7 +303,7 @@ function SidebarContent() {
             </div>
             <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
                 {groups.map((group) => (
-                    <NavGroup key={group.title ?? "main"} group={group} />
+                    <NavGroup key={group.title ?? "main"} group={group} onNavigate={onNavigate} />
                 ))}
             </nav>
             <div className="border-t border-hairline p-3">
@@ -359,8 +342,8 @@ export default function AuthenticatedLayout({ header, children }) {
                         className="fixed inset-0 bg-ink/30"
                         onClick={() => setSidebarOpen(false)}
                     />
-                    <div className="relative z-50 flex h-full w-64 flex-col bg-canvas-elevated shadow-card">
-                        <SidebarContent />
+                    <div className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-canvas-elevated shadow-card">
+                        <SidebarContent onNavigate={() => setSidebarOpen(false)} />
                     </div>
                 </div>
             )}
