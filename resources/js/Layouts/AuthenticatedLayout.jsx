@@ -56,6 +56,12 @@ function useNavigationGroups() {
                     href: route("dashboard"),
                     current: route().current("dashboard"),
                 },
+                {
+                    name: "Kalkulator",
+                    icon: icons.exchange,
+                    href: route("kalkulator.index"),
+                    current: route().current("kalkulator.*"),
+                },
             ],
         },
         {
@@ -265,7 +271,7 @@ function NavGroup({ group }) {
             <button
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between px-3 pb-1 text-left font-mono text-[11px] font-medium uppercase tracking-normal text-faint"
+                className="flex min-h-[44px] w-full items-center justify-between px-3 py-2.5 text-left font-mono text-[11px] font-medium uppercase tracking-normal text-faint"
             >
                 {group.title}
                 <svg
@@ -363,7 +369,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-4 border-b border-hairline bg-canvas/80 px-4 backdrop-blur-sm sm:px-6 lg:px-8 print:hidden">
                     <button
                         type="button"
-                        className="text-body lg:hidden"
+                        aria-label="Buka Menu"
+                        className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-body transition duration-150 ease-in-out hover:bg-hairline-soft lg:hidden"
                         onClick={() => setSidebarOpen(true)}
                     >
                         <svg

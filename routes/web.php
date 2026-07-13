@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FinishedGoodController;
 use App\Http\Controllers\FinishedGoodPurchaseController;
 use App\Http\Controllers\InventoryReportController;
+use App\Http\Controllers\KalkulatorController;
 use App\Http\Controllers\OperationalCategoryController;
 use App\Http\Controllers\OperationalExpenseController;
 use App\Http\Controllers\OtherIncomeController;
@@ -78,6 +79,8 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
     Route::get('/reports/sales/products', [SalesReportController::class, 'products'])->name('reports.sales.products');
     Route::get('/reports/sales/{month}', [SalesReportController::class, 'show'])->name('reports.sales.show');
     Route::get('/reports/inventory', [InventoryReportController::class, 'index'])->name('reports.inventory.index');
+
+    Route::get('/kalkulator', [KalkulatorController::class, 'index'])->name('kalkulator.index');
 });
 
 require __DIR__.'/auth.php';
