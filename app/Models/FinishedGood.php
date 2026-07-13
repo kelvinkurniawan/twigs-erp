@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Facades\Storage;
 
 class FinishedGood extends Model
@@ -41,11 +42,29 @@ class FinishedGood extends Model
         return $this->hasMany(SaleItem::class);
     }
 
+    /**
+     * Retur yang mengembalikan barang ini ke stok (barang ini yang diretur oleh customer).
+     */
+    public function returnsReceived(): HasManyThrough
+    {
+        return $this->hasManyThrough(SaleReturn::class, SaleItem::class, 'finished_good_id', 'sale_item_id');
+    }
+
+    /**
+     * Retur yang mengeluarkan barang ini dari stok (barang ini yang jadi pengganti saat tukar).
+     */
+    public function returnsIssued(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class, 'replacement_finished_good_id');
+    }
+
     public function currentStock(): float
     {
         return (float) $this->productions()->where('status', 'completed')->sum('quantity_produced')
             + (float) $this->purchases()->sum('quantity')
-            - (float) $this->saleItems()->sum('quantity');
+            - (float) $this->saleItems()->sum('quantity')
+            + (float) $this->returnsReceived()->sum('returned_quantity')
+            - (float) $this->returnsIssued()->sum('replacement_quantity');
     }
 
     public function avgCost(): float

@@ -20,6 +20,7 @@ class StoreRawMaterialRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['required', 'string', 'max:50'],
+            'min_stock' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

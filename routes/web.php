@@ -20,6 +20,7 @@ use App\Http\Controllers\ProfitLossController;
 use App\Http\Controllers\RawMaterialController;
 use App\Http\Controllers\RawMaterialPurchaseController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\SalesChannelController;
 use App\Http\Controllers\SalesReportController;
 use Illuminate\Support\Facades\Route;
@@ -51,7 +52,7 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
         ->parameters(['other-incomes' => 'cashflow'])
         ->only(['index', 'store', 'destroy']);
 
-    Route::resource('raw-materials', RawMaterialController::class)->only(['index', 'store', 'destroy']);
+    Route::resource('raw-materials', RawMaterialController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('raw-material-purchases', RawMaterialPurchaseController::class)->only(['index', 'store', 'destroy']);
     Route::resource('finished-goods', FinishedGoodController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
     Route::resource('finished-good-purchases', FinishedGoodPurchaseController::class)->only(['index', 'store', 'destroy']);
@@ -66,6 +67,8 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
     Route::resource('customers', CustomerController::class)->only(['index', 'store', 'destroy']);
     Route::resource('sales-channels', SalesChannelController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('sales', SaleController::class)->only(['index', 'create', 'show', 'store', 'edit', 'update', 'destroy']);
+    Route::post('sales/{sale}/returns', [SaleReturnController::class, 'store'])->name('sales.returns.store');
+    Route::delete('sales/{sale}/returns/{saleReturn}', [SaleReturnController::class, 'destroy'])->name('sales.returns.destroy');
 
     Route::get('/cashflows', [CashflowController::class, 'index'])->name('cashflows.index');
     Route::get('/cashflows/{bankAccount}', [CashflowController::class, 'show'])->name('cashflows.show');

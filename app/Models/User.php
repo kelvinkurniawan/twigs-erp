@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['name', 'email', 'password', 'store_name', 'store_logo_path', 'receipt_note'])]
@@ -97,6 +98,11 @@ class User extends Authenticatable
         return $this->hasMany(Sale::class);
     }
 
+    public function saleReturns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class);
+    }
+
     public function storeName(): string
     {
         return $this->store_name ?: $this->name;
@@ -105,5 +111,34 @@ class User extends Authenticatable
     public function storeLogoUrl(): ?string
     {
         return $this->store_logo_path ? Storage::url($this->store_logo_path) : null;
+    }
+
+    public function lowStockItems(): Collection
+    {
+        $goods = $this->finishedGoods()->get()
+            ->filter(fn (FinishedGood $good) => $good->isLowStock())
+            ->values()
+            ->map(fn (FinishedGood $good) => [
+                'type' => 'finished_good',
+                'id' => $good->id,
+                'name' => $good->name,
+                'unit' => $good->unit,
+                'current_stock' => $good->currentStock(),
+                'min_stock' => $good->min_stock,
+            ]);
+
+        $materials = $this->rawMaterials()->get()
+            ->filter(fn (RawMaterial $material) => $material->isLowStock())
+            ->values()
+            ->map(fn (RawMaterial $material) => [
+                'type' => 'raw_material',
+                'id' => $material->id,
+                'name' => $material->name,
+                'unit' => $material->unit,
+                'current_stock' => $material->currentStock(),
+                'min_stock' => $material->min_stock,
+            ]);
+
+        return $goods->concat($materials);
     }
 }

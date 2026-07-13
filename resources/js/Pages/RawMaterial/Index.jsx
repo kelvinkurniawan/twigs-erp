@@ -7,28 +7,52 @@ import SlideOver from '@/Components/SlideOver';
 import TextInput from '@/Components/TextInput';
 import { formatNumber, formatRupiah } from '@/lib/format';
 import { Head, useForm, router } from '@inertiajs/react';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 export default function Index({ rawMaterials }) {
     const [showForm, setShowForm] = useState(false);
+    const [editing, setEditing] = useState(null);
     const [search, setSearch] = useState('');
     const [stockFilter, setStockFilter] = useState('all');
     const [unitFilter, setUnitFilter] = useState('');
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, put, processing, errors, reset } = useForm({
         name: '',
         unit: '',
+        min_stock: '',
         notes: '',
     });
 
+    const openCreate = () => {
+        setEditing(null);
+        reset();
+        setShowForm(true);
+    };
+
+    const openEdit = (material) => {
+        setEditing(material);
+        setData({
+            name: material.name,
+            unit: material.unit,
+            min_stock: material.min_stock ?? '',
+            notes: material.notes ?? '',
+        });
+        setShowForm(true);
+    };
+
     const submit = (e) => {
         e.preventDefault();
-        post(route('raw-materials.store'), {
-            onSuccess: () => {
-                reset();
-                setShowForm(false);
-            },
-        });
+        const onSuccess = () => {
+            reset();
+            setShowForm(false);
+            setEditing(null);
+        };
+
+        if (editing) {
+            put(route('raw-materials.update', editing.id), { onSuccess });
+        } else {
+            post(route('raw-materials.store'), { onSuccess });
+        }
     };
 
     const destroy = (id) => {
@@ -62,7 +86,7 @@ export default function Index({ rawMaterials }) {
                             Bahan Mentah
                         </h2>
                     </div>
-                    <PrimaryButton type="button" onClick={() => setShowForm(true)}>
+                    <PrimaryButton type="button" onClick={openCreate}>
                         Tambah Bahan
                     </PrimaryButton>
                 </div>
@@ -70,7 +94,11 @@ export default function Index({ rawMaterials }) {
         >
             <Head title="Bahan Mentah" />
 
-            <SlideOver title="Tambah Bahan Mentah" show={showForm} onClose={() => setShowForm(false)}>
+            <SlideOver
+                title={editing ? 'Edit Bahan Mentah' : 'Tambah Bahan Mentah'}
+                show={showForm}
+                onClose={() => setShowForm(false)}
+            >
                 <form onSubmit={submit} className="space-y-4">
                     <div>
                         <InputLabel htmlFor="name" value="Nama Bahan" />
@@ -92,6 +120,22 @@ export default function Index({ rawMaterials }) {
                             onChange={(e) => setData('unit', e.target.value)}
                         />
                         <InputError message={errors.unit} className="mt-1" />
+                    </div>
+
+                    <div>
+                        <InputLabel htmlFor="min_stock" value="Stok Minimum (opsional)" />
+                        <TextInput
+                            id="min_stock"
+                            type="number"
+                            step="0.01"
+                            className="mt-1 block w-full"
+                            value={data.min_stock}
+                            onChange={(e) => setData('min_stock', e.target.value)}
+                        />
+                        <p className="mt-1 text-[12px] text-mute">
+                            Dapat notifikasi kalau stok turun sampai atau di bawah angka ini.
+                        </p>
+                        <InputError message={errors.min_stock} className="mt-1" />
                     </div>
 
                     <div>
@@ -171,13 +215,26 @@ export default function Index({ rawMaterials }) {
                                     <td className="px-4 py-3 text-mute">{index + 1}</td>
                                     <td className="px-4 py-3 text-ink">{m.name}</td>
                                     <td className="px-4 py-3 text-body">{m.unit}</td>
-                                    <td className="px-4 py-3 text-right text-ink">
-                                        {formatNumber(m.current_stock)} {m.unit}
+                                    <td className="px-4 py-3 text-right">
+                                        <span className={m.is_low_stock ? 'font-medium text-error' : 'text-ink'}>
+                                            {formatNumber(m.current_stock)} {m.unit}
+                                        </span>
+                                        {m.is_low_stock && (
+                                            <span className="ml-1 rounded-sm bg-error/10 px-1.5 py-0.5 text-[10px] uppercase text-error">
+                                                Rendah
+                                            </span>
+                                        )}
                                     </td>
                                     <td className="px-4 py-3 text-right text-ink">
                                         {formatRupiah(m.avg_cost)}
                                     </td>
                                     <td className="px-4 py-3 text-right">
+                                        <IconButton
+                                            icon={Pencil}
+                                            label="Edit"
+                                            onClick={() => openEdit(m)}
+                                            className="text-mute hover:bg-hairline-soft hover:text-ink"
+                                        />
                                         <IconButton
                                             icon={Trash2}
                                             label="Hapus"

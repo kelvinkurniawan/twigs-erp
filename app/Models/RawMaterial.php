@@ -11,7 +11,7 @@ class RawMaterial extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['user_id', 'name', 'unit', 'notes'];
+    protected $fillable = ['user_id', 'name', 'unit', 'min_stock', 'notes'];
 
     public function user(): BelongsTo
     {
@@ -38,5 +38,10 @@ class RawMaterial extends Model
         $quantity = (float) $this->purchases()->sum('quantity');
 
         return $quantity > 0 ? (float) $this->purchases()->sum('total_price') / $quantity : 0.0;
+    }
+
+    public function isLowStock(): bool
+    {
+        return $this->min_stock !== null && $this->currentStock() <= (float) $this->min_stock;
     }
 }

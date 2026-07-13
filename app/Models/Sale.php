@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Sale extends Model
@@ -53,5 +54,10 @@ class Sale extends Model
     public function cashflow(): HasOne
     {
         return $this->hasOne(Cashflow::class);
+    }
+
+    public function returns(): HasManyThrough
+    {
+        return $this->hasManyThrough(SaleReturn::class, SaleItem::class, 'sale_id', 'sale_item_id');
     }
 }

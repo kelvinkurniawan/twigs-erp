@@ -29,11 +29,18 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $lowStockItems = $user?->lowStockItems();
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
+            'lowStock' => $lowStockItems ? [
+                'count' => $lowStockItems->count(),
+                'items' => $lowStockItems->take(8)->values(),
+            ] : null,
         ];
     }
 }

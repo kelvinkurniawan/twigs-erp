@@ -57,6 +57,8 @@ const Content = ({
         widthClasses = 'w-48';
     } else if (width === '56') {
         widthClasses = 'w-56';
+    } else if (width === '72') {
+        widthClasses = 'w-72';
     }
 
     return (

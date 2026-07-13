@@ -23,7 +23,7 @@ class DashboardController extends Controller
         $salesThisMonth = $user->sales()->whereDate('date', '>=', $monthStart)->get(['sell_total', 'margin_total']);
 
         $finishedGoods = $user->finishedGoods()->get();
-        $lowStockGoods = $finishedGoods->filter(fn (FinishedGood $good) => $good->isLowStock())->values();
+        $lowStockItems = $user->lowStockItems();
 
         $rawMaterialValue = $user->rawMaterials()->get()
             ->sum(fn (RawMaterial $material) => $material->currentStock() * $material->avgCost());
@@ -71,14 +71,8 @@ class DashboardController extends Controller
             'salesTotalThisMonth' => (float) $salesThisMonth->sum('sell_total'),
             'marginThisMonth' => (float) $salesThisMonth->sum('margin_total'),
             'inventoryValue' => $rawMaterialValue + $finishedGoodValue,
-            'lowStockCount' => $lowStockGoods->count(),
-            'lowStockGoods' => $lowStockGoods->take(5)->map(fn (FinishedGood $good) => [
-                'id' => $good->id,
-                'name' => $good->name,
-                'unit' => $good->unit,
-                'current_stock' => $good->currentStock(),
-                'min_stock' => $good->min_stock,
-            ]),
+            'lowStockCount' => $lowStockItems->count(),
+            'lowStockItems' => $lowStockItems->take(6)->values(),
             'productionsInProgress' => $productionsInProgress,
             'productionsUnpaid' => $productionsUnpaid,
             'salesTrend' => $salesTrend,

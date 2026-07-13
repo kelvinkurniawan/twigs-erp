@@ -55,6 +55,9 @@ class SaleController extends Controller
             'customer:id,name,phone,address',
             'salesChannel:id,name,fee_percentage',
             'items.finishedGood:id,name,unit',
+            'returns.saleItem.finishedGood:id,name,unit',
+            'returns.replacementFinishedGood:id,name,unit',
+            'returns.bankAccount:id,bank_name',
         ]);
 
         $user = Auth::user();
@@ -66,6 +69,14 @@ class SaleController extends Controller
                 'logo_url' => $user->storeLogoUrl(),
                 'receipt_note' => $user->receipt_note,
             ],
+            'bankAccounts' => $user->bankAccounts()->get(['id', 'bank_name']),
+            'finishedGoods' => $user->finishedGoods()->orderBy('name')->get()->map(fn (FinishedGood $good) => [
+                'id' => $good->id,
+                'name' => $good->name,
+                'unit' => $good->unit,
+                'sell_price' => $good->sell_price,
+                'current_stock' => $good->currentStock(),
+            ]),
         ]);
     }
 

@@ -1,12 +1,21 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import CurrencyInput from '@/Components/CurrencyInput';
 import IconButton from '@/Components/IconButton';
+import InputError from '@/Components/InputError';
+import InputLabel from '@/Components/InputLabel';
+import PrimaryButton from '@/Components/PrimaryButton';
 import ReceiptPreview from '@/Components/ReceiptPreview';
+import SlideOver from '@/Components/SlideOver';
+import TextInput from '@/Components/TextInput';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
 import { confirmDialog } from '@/lib/swal';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 
-export default function Show({ sale, storeProfile }) {
+export default function Show({ sale, storeProfile, bankAccounts, finishedGoods }) {
+    const [showReturnForm, setShowReturnForm] = useState(false);
+
     const destroy = async () => {
         const confirmed = await confirmDialog({
             title: 'Hapus transaksi penjualan ini?',
@@ -15,6 +24,16 @@ export default function Show({ sale, storeProfile }) {
             danger: true,
         });
         if (confirmed) router.delete(route('sales.destroy', sale.id));
+    };
+
+    const deleteReturn = async (saleReturnId) => {
+        const confirmed = await confirmDialog({
+            title: 'Hapus retur ini?',
+            text: 'Stok dan pergerakan kas terkait retur ini akan ikut dibatalkan.',
+            confirmText: 'Ya, hapus',
+            danger: true,
+        });
+        if (confirmed) router.delete(route('sales.returns.destroy', [sale.id, saleReturnId]));
     };
 
     return (
@@ -43,6 +62,12 @@ export default function Show({ sale, storeProfile }) {
                             onClick={() => window.print()}
                             className="text-ink hover:bg-hairline-soft"
                         />
+                        <IconButton
+                            icon={RotateCcw}
+                            label="Retur"
+                            onClick={() => setShowReturnForm(true)}
+                            className="text-ink hover:bg-hairline-soft"
+                        />
                         <Link href={route('sales.edit', sale.id)}>
                             <IconButton
                                 icon={Pencil}
@@ -61,6 +86,14 @@ export default function Show({ sale, storeProfile }) {
             }
         >
             <Head title={`Penjualan — ${formatDate(sale.date)}`} />
+
+            <ReturnForm
+                sale={sale}
+                bankAccounts={bankAccounts}
+                finishedGoods={finishedGoods}
+                show={showReturnForm}
+                onClose={() => setShowReturnForm(false)}
+            />
 
             <div className="p-4 sm:p-6 lg:p-8 print:hidden">
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -86,6 +119,58 @@ export default function Show({ sale, storeProfile }) {
                                 ))}
                             </div>
                         </div>
+
+                        {sale.returns.length > 0 && (
+                            <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
+                                <p className="font-mono text-[11px] font-medium uppercase tracking-normal text-faint">
+                                    Riwayat Retur
+                                </p>
+                                <div className="mt-3 divide-y divide-hairline border-t border-hairline">
+                                    {sale.returns.map((r) => (
+                                        <div key={r.id} className="flex items-center justify-between py-3 text-[14px]">
+                                            <div>
+                                                <p className="text-ink">
+                                                    {formatNumber(r.returned_quantity)} {r.sale_item.finished_good.unit}{' '}
+                                                    {r.sale_item.finished_good.name}
+                                                    {r.replacement_finished_good && (
+                                                        <>
+                                                            {' → '}
+                                                            {formatNumber(r.replacement_quantity)}{' '}
+                                                            {r.replacement_finished_good.unit} {r.replacement_finished_good.name}
+                                                        </>
+                                                    )}
+                                                </p>
+                                                <p className="text-mute">
+                                                    {formatDate(r.date)}
+                                                    {r.reason ? ` · ${r.reason}` : ''}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    className={
+                                                        Number(r.price_difference) < 0
+                                                            ? 'text-error'
+                                                            : Number(r.price_difference) > 0
+                                                              ? 'text-ink'
+                                                              : 'text-mute'
+                                                    }
+                                                >
+                                                    {Number(r.price_difference) === 0
+                                                        ? '-'
+                                                        : formatRupiah(r.price_difference)}
+                                                </span>
+                                                <IconButton
+                                                    icon={Trash2}
+                                                    label="Hapus retur"
+                                                    onClick={() => deleteReturn(r.id)}
+                                                    className="text-error hover:bg-error/10"
+                                                />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {sale.notes && (
                             <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
@@ -140,6 +225,247 @@ export default function Show({ sale, storeProfile }) {
 
             <Nota sale={sale} storeProfile={storeProfile} />
         </AuthenticatedLayout>
+    );
+}
+
+function ReturnForm({ sale, bankAccounts, finishedGoods, show, onClose }) {
+    const returnedByItem = sale.returns.reduce((acc, r) => {
+        acc[r.sale_item_id] = (acc[r.sale_item_id] || 0) + Number(r.returned_quantity);
+        return acc;
+    }, {});
+
+    const returnableItems = sale.items
+        .map((item) => ({ ...item, remaining: Number(item.quantity) - (returnedByItem[item.id] || 0) }))
+        .filter((item) => item.remaining > 0);
+
+    const [data, setData] = useState({
+        sale_item_id: returnableItems[0]?.id ?? '',
+        returned_quantity: '',
+        bank_account_id: bankAccounts[0]?.id ?? '',
+        date: new Date().toISOString().slice(0, 10),
+        reason: '',
+        notes: '',
+    });
+    const [isExchange, setIsExchange] = useState(false);
+    const [replacementGoodId, setReplacementGoodId] = useState('');
+    const [replacementQuantity, setReplacementQuantity] = useState('');
+    const [replacementUnitPrice, setReplacementUnitPrice] = useState('');
+    const [errors, setErrors] = useState({});
+    const [processing, setProcessing] = useState(false);
+
+    const selectedItem = returnableItems.find((item) => item.id === Number(data.sale_item_id));
+    const returnedValue = selectedItem ? Number(data.returned_quantity || 0) * Number(selectedItem.sell_unit_price) : 0;
+
+    const selectedReplacement = finishedGoods.find((g) => g.id === Number(replacementGoodId));
+    const replacementValue = isExchange ? Number(replacementQuantity || 0) * Number(replacementUnitPrice || 0) : 0;
+    const priceDifference = replacementValue - returnedValue;
+
+    const selectReplacement = (goodId) => {
+        setReplacementGoodId(goodId);
+        const good = finishedGoods.find((g) => g.id === Number(goodId));
+        setReplacementUnitPrice(good?.sell_price ?? '');
+    };
+
+    const reset = () => {
+        setData({
+            sale_item_id: returnableItems[0]?.id ?? '',
+            returned_quantity: '',
+            bank_account_id: bankAccounts[0]?.id ?? '',
+            date: new Date().toISOString().slice(0, 10),
+            reason: '',
+            notes: '',
+        });
+        setIsExchange(false);
+        setReplacementGoodId('');
+        setReplacementQuantity('');
+        setReplacementUnitPrice('');
+    };
+
+    const submit = (e) => {
+        e.preventDefault();
+        setProcessing(true);
+
+        router.post(
+            route('sales.returns.store', sale.id),
+            {
+                sale_item_id: data.sale_item_id,
+                returned_quantity: data.returned_quantity,
+                bank_account_id: data.bank_account_id,
+                date: data.date,
+                reason: data.reason || null,
+                notes: data.notes || null,
+                replacement_finished_good_id: isExchange ? replacementGoodId : null,
+                replacement_quantity: isExchange ? replacementQuantity : null,
+                replacement_sell_unit_price: isExchange ? replacementUnitPrice : null,
+            },
+            {
+                onSuccess: () => {
+                    reset();
+                    onClose();
+                },
+                onError: (errs) => setErrors(errs),
+                onFinish: () => setProcessing(false),
+            }
+        );
+    };
+
+    return (
+        <SlideOver title="Retur / Tukar Barang" show={show} onClose={onClose}>
+            {returnableItems.length === 0 ? (
+                <p className="text-[14px] text-mute">Semua item di penjualan ini sudah diretur penuh.</p>
+            ) : (
+                <form onSubmit={submit} className="space-y-4">
+                    <div>
+                        <InputLabel htmlFor="sale_item_id" value="Item yang Diretur" />
+                        <select
+                            id="sale_item_id"
+                            className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                            value={data.sale_item_id}
+                            onChange={(e) => setData({ ...data, sale_item_id: e.target.value })}
+                        >
+                            {returnableItems.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                    {item.finished_good.name} (sisa bisa diretur: {formatNumber(item.remaining)} {item.finished_good.unit})
+                                </option>
+                            ))}
+                        </select>
+                        <InputError message={errors.sale_item_id} className="mt-1" />
+                    </div>
+
+                    <div>
+                        <InputLabel htmlFor="returned_quantity" value={`Jumlah Diretur (${selectedItem?.finished_good.unit ?? ''})`} />
+                        <TextInput
+                            id="returned_quantity"
+                            type="number"
+                            step="0.01"
+                            max={selectedItem?.remaining}
+                            className="mt-1 block w-full"
+                            value={data.returned_quantity}
+                            onChange={(e) => setData({ ...data, returned_quantity: e.target.value })}
+                        />
+                        <InputError message={errors.returned_quantity} className="mt-1" />
+                    </div>
+
+                    <label className="flex items-center gap-2 text-[14px] text-ink">
+                        <input
+                            type="checkbox"
+                            checked={isExchange}
+                            onChange={(e) => setIsExchange(e.target.checked)}
+                        />
+                        Tukar dengan barang lain
+                    </label>
+
+                    {isExchange && (
+                        <div className="space-y-4 border-l-2 border-hairline pl-4">
+                            <div>
+                                <InputLabel htmlFor="replacement_finished_good_id" value="Barang Pengganti" />
+                                <select
+                                    id="replacement_finished_good_id"
+                                    className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                                    value={replacementGoodId}
+                                    onChange={(e) => selectReplacement(e.target.value)}
+                                >
+                                    <option value="">Pilih barang</option>
+                                    {finishedGoods.map((good) => (
+                                        <option key={good.id} value={good.id}>
+                                            {good.name} (stok: {formatNumber(good.current_stock)} {good.unit})
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={errors.replacement_finished_good_id} className="mt-1" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="replacement_quantity" value={`Jumlah Pengganti (${selectedReplacement?.unit ?? ''})`} />
+                                <TextInput
+                                    id="replacement_quantity"
+                                    type="number"
+                                    step="0.01"
+                                    className="mt-1 block w-full"
+                                    value={replacementQuantity}
+                                    onChange={(e) => setReplacementQuantity(e.target.value)}
+                                />
+                                <InputError message={errors.replacement_quantity} className="mt-1" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="replacement_sell_unit_price" value="Harga Satuan Pengganti" />
+                                <CurrencyInput
+                                    id="replacement_sell_unit_price"
+                                    className="mt-1 block w-full"
+                                    value={replacementUnitPrice}
+                                    onChange={(value) => setReplacementUnitPrice(value)}
+                                />
+                                <InputError message={errors.replacement_sell_unit_price} className="mt-1" />
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="rounded-md bg-hairline-soft px-3 py-2 text-[13px]">
+                        {priceDifference > 0 && <p className="text-ink">Customer bayar tambahan: {formatRupiah(priceDifference)}</p>}
+                        {priceDifference < 0 && <p className="text-error">Refund ke customer: {formatRupiah(Math.abs(priceDifference))}</p>}
+                        {priceDifference === 0 && <p className="text-mute">Tidak ada selisih uang.</p>}
+                    </div>
+
+                    <div>
+                        <InputLabel htmlFor="bank_account_id" value="Rekening" />
+                        <select
+                            id="bank_account_id"
+                            className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                            value={data.bank_account_id}
+                            onChange={(e) => setData({ ...data, bank_account_id: e.target.value })}
+                        >
+                            {bankAccounts.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.bank_name}
+                                </option>
+                            ))}
+                        </select>
+                        <InputError message={errors.bank_account_id} className="mt-1" />
+                    </div>
+
+                    <div>
+                        <InputLabel htmlFor="return_date" value="Tanggal" />
+                        <TextInput
+                            id="return_date"
+                            type="date"
+                            className="mt-1 block w-full"
+                            value={data.date}
+                            onChange={(e) => setData({ ...data, date: e.target.value })}
+                        />
+                        <InputError message={errors.date} className="mt-1" />
+                    </div>
+
+                    <div>
+                        <InputLabel htmlFor="reason" value="Alasan (opsional)" />
+                        <TextInput
+                            id="reason"
+                            className="mt-1 block w-full"
+                            placeholder="mis. salah ukuran, cacat produksi"
+                            value={data.reason}
+                            onChange={(e) => setData({ ...data, reason: e.target.value })}
+                        />
+                        <InputError message={errors.reason} className="mt-1" />
+                    </div>
+
+                    <div>
+                        <InputLabel htmlFor="return_notes" value="Catatan (opsional)" />
+                        <textarea
+                            id="return_notes"
+                            rows={2}
+                            className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                            value={data.notes}
+                            onChange={(e) => setData({ ...data, notes: e.target.value })}
+                        />
+                        <InputError message={errors.notes} className="mt-1" />
+                    </div>
+
+                    <PrimaryButton disabled={processing} className="w-full">
+                        Simpan Retur
+                    </PrimaryButton>
+                </form>
+            )}
+        </SlideOver>
     );
 }
 

@@ -18,9 +18,11 @@ class RawMaterialController extends Controller
                 'id' => $material->id,
                 'name' => $material->name,
                 'unit' => $material->unit,
+                'min_stock' => $material->min_stock,
                 'notes' => $material->notes,
                 'current_stock' => $material->currentStock(),
                 'avg_cost' => $material->avgCost(),
+                'is_low_stock' => $material->isLowStock(),
             ]),
         ]);
     }
@@ -28,6 +30,13 @@ class RawMaterialController extends Controller
     public function store(StoreRawMaterialRequest $request)
     {
         Auth::user()->rawMaterials()->create($request->validated());
+
+        return redirect()->route('raw-materials.index');
+    }
+
+    public function update(StoreRawMaterialRequest $request, RawMaterial $rawMaterial)
+    {
+        $rawMaterial->update($request->validated());
 
         return redirect()->route('raw-materials.index');
     }

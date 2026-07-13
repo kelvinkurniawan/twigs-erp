@@ -16,13 +16,17 @@ function StatCard({ label, value, danger = false, href }) {
     return href ? <Link href={href}>{content}</Link> : content;
 }
 
+function lowStockItemHref(item) {
+    return item.type === 'finished_good' ? route('finished-goods.show', item.id) : route('raw-materials.index');
+}
+
 export default function Dashboard({
     cashTotal,
     salesTotalThisMonth,
     marginThisMonth,
     inventoryValue,
     lowStockCount,
-    lowStockGoods,
+    lowStockItems,
     productionsInProgress,
     productionsUnpaid,
     salesTrend,
@@ -88,18 +92,23 @@ export default function Dashboard({
                         </div>
 
                         <div className="mt-3 divide-y divide-hairline">
-                            {lowStockGoods.length === 0 && (
+                            {lowStockItems.length === 0 && (
                                 <p className="py-3 text-[14px] text-mute">Semua stok masih aman.</p>
                             )}
-                            {lowStockGoods.map((good) => (
+                            {lowStockItems.map((item) => (
                                 <Link
-                                    key={good.id}
-                                    href={route('finished-goods.show', good.id)}
+                                    key={`${item.type}-${item.id}`}
+                                    href={lowStockItemHref(item)}
                                     className="flex items-center justify-between py-3 text-[14px] hover:bg-hairline-soft"
                                 >
-                                    <span className="text-ink">{good.name}</span>
+                                    <span className="text-ink">
+                                        {item.name}
+                                        <span className="ml-1.5 text-[11px] uppercase text-faint">
+                                            {item.type === 'finished_good' ? 'Barang Jadi' : 'Bahan Mentah'}
+                                        </span>
+                                    </span>
                                     <span className="text-error">
-                                        {formatNumber(good.current_stock)} / min {formatNumber(good.min_stock)} {good.unit}
+                                        {formatNumber(item.current_stock)} / min {formatNumber(item.min_stock)} {item.unit}
                                     </span>
                                 </Link>
                             ))}

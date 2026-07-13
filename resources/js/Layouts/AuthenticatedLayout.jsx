@@ -1,4 +1,5 @@
 import Dropdown from "@/Components/Dropdown";
+import { formatNumber } from "@/lib/format";
 import { Link, usePage } from "@inertiajs/react";
 import { useState } from "react";
 
@@ -329,8 +330,13 @@ function SidebarContent() {
     );
 }
 
+function lowStockItemHref(item) {
+    return item.type === 'finished_good' ? route('finished-goods.show', item.id) : route('raw-materials.index');
+}
+
 export default function AuthenticatedLayout({ header, children }) {
-    const user = usePage().props.auth.user;
+    const { auth, lowStock } = usePage().props;
+    const user = auth.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     return (
@@ -377,12 +383,42 @@ export default function AuthenticatedLayout({ header, children }) {
 
                     <div className="flex-1" />
 
-                    <button
-                        type="button"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mute shadow-border transition duration-150 ease-in-out hover:bg-hairline-soft hover:text-ink focus:outline-none"
-                    >
-                        <Icon path={icons.bell} className="h-5 w-5" />
-                    </button>
+                    <Dropdown align="right" width="56">
+                        <Dropdown.Trigger>
+                            <button
+                                type="button"
+                                aria-label="Notifikasi Stok"
+                                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-mute shadow-border transition duration-150 ease-in-out hover:bg-hairline-soft hover:text-ink focus:outline-none"
+                            >
+                                <Icon path={icons.bell} className="h-5 w-5" />
+                                {lowStock?.count > 0 && (
+                                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-error" />
+                                )}
+                            </button>
+                        </Dropdown.Trigger>
+
+                        <Dropdown.Content contentClasses="bg-canvas-elevated" width="72">
+                            <div className="border-b border-hairline px-4 py-3">
+                                <p className="text-[14px] font-medium text-ink">Stok Menipis</p>
+                            </div>
+                            {(!lowStock || lowStock.items.length === 0) && (
+                                <p className="px-4 py-4 text-[13px] text-mute">Semua stok masih aman.</p>
+                            )}
+                            {lowStock?.items.map((item) => (
+                                <Dropdown.Link key={`${item.type}-${item.id}`} href={lowStockItemHref(item)}>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className="text-ink">{item.name}</span>
+                                        <span className="flex-shrink-0 text-[12px] text-error">
+                                            {formatNumber(item.current_stock)} / min {formatNumber(item.min_stock)} {item.unit}
+                                        </span>
+                                    </div>
+                                </Dropdown.Link>
+                            ))}
+                            {lowStock?.count > lowStock?.items.length && (
+                                <Dropdown.Link href={route('finished-goods.index')}>Lihat semua</Dropdown.Link>
+                            )}
+                        </Dropdown.Content>
+                    </Dropdown>
 
                     <Dropdown align="right" width="56">
                         <Dropdown.Trigger>
