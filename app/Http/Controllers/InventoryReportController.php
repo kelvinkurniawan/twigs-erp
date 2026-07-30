@@ -42,11 +42,15 @@ class InventoryReportController extends Controller
                 ];
             });
 
+        // Total dipakai dari sumber yang sama dengan Neraca. Kolom 'value' per baris tetap
+        // stok x rata-rata biaya (berguna untuk lihat mana yang paling banyak nyangkut), jadi
+        // jumlah per baris bisa sedikit beda dari total di bawahnya.
         return Inertia::render('Reports/Inventory/Index', [
             'rawMaterials' => $rawMaterials,
             'finishedGoods' => $finishedGoods,
-            'rawMaterialValue' => (float) $rawMaterials->sum('value'),
-            'finishedGoodValue' => (float) $finishedGoods->sum('value'),
+            'rawMaterialValue' => Auth::user()->rawMaterials()->get()
+                ->sum(fn (RawMaterial $material) => $material->inventoryValue()),
+            'finishedGoodValue' => Auth::user()->finishedGoodInventoryValue(),
         ]);
     }
 }

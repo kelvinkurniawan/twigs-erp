@@ -33,11 +33,28 @@ class RawMaterial extends Model
         return (float) $this->purchases()->sum('quantity') - (float) $this->productions()->sum('quantity_used');
     }
 
+    /**
+     * Rata-rata biaya per satuan. Dipakai untuk menentukan tarif bahan saat produksi baru dibuat
+     * dan untuk tampilan — BUKAN untuk menilai persediaan di Neraca; lihat inventoryValue().
+     */
     public function avgCost(): float
     {
         $quantity = (float) $this->purchases()->sum('quantity');
 
         return $quantity > 0 ? (float) $this->purchases()->sum('total_price') / $quantity : 0.0;
+    }
+
+    /**
+     * Nilai persediaan = semua yang pernah dibeli dikurangi yang sudah dibebankan ke produksi
+     * (memakai material_cost_total, tarif yang dibekukan saat produksi dibuat).
+     *
+     * Sengaja tidak memakai currentStock() x avgCost(): kalau harga beli berubah, cara itu
+     * menilai ulang bahan yang sudah keluar dengan tarif baru, sehingga Neraca tidak lagi cocok
+     * dengan biaya yang benar-benar dibebankan dan selisihnya nyangkut di laba ditahan.
+     */
+    public function inventoryValue(): float
+    {
+        return (float) $this->purchases()->sum('total_price') - (float) $this->productions()->sum('material_cost_total');
     }
 
     public function isLowStock(): bool

@@ -13,10 +13,11 @@ class FinishedGoodController extends Controller
 {
     public function index()
     {
-        $finishedGoods = Auth::user()->finishedGoods()->latest()->get();
+        $finishedGoods = Auth::user()->finishedGoods()->with('productCategory:id,name,weight')->latest()->get();
 
         return Inertia::render('FinishedGood/Index', [
             'finishedGoods' => $finishedGoods->map(fn (FinishedGood $good) => $this->present($good)),
+            'productCategories' => Auth::user()->productCategories()->orderBy('name')->get(['id', 'name', 'weight']),
         ]);
     }
 
@@ -39,6 +40,8 @@ class FinishedGoodController extends Controller
                 ];
             });
 
+        $finishedGood->load('productCategory:id,name,weight');
+
         return Inertia::render('FinishedGood/Show', [
             'finishedGood' => $this->present($finishedGood),
             'stockLedger' => $finishedGood->stockLedger(),
@@ -54,7 +57,8 @@ class FinishedGoodController extends Controller
             'name' => $good->name,
             'sku' => $good->sku,
             'barcode' => $good->barcode,
-            'category' => $good->category,
+            'product_category_id' => $good->product_category_id,
+            'product_category' => $good->productCategory?->only(['id', 'name', 'weight']),
             'unit' => $good->unit,
             'sell_price' => $good->sell_price,
             'min_stock' => $good->min_stock,
@@ -99,7 +103,11 @@ class FinishedGoodController extends Controller
 
     public function destroy(FinishedGood $finishedGood)
     {
-        abort_if($finishedGood->purchases()->exists() || $finishedGood->productions()->exists(), 422, 'Barang jadi ini sudah punya transaksi, tidak bisa dihapus.');
+        abort_if(
+            $finishedGood->purchases()->exists() || $finishedGood->productionItems()->exists() || $finishedGood->productions()->exists(),
+            422,
+            'Barang jadi ini sudah punya transaksi, tidak bisa dihapus.'
+        );
 
         if ($finishedGood->photo_path) {
             Storage::disk('public')->delete($finishedGood->photo_path);

@@ -85,13 +85,14 @@ export default function Index({ sales }) {
                                 <th className="px-4 py-3 text-right font-medium">Total Jual</th>
                                 <th className="px-4 py-3 text-right font-medium">HPP</th>
                                 <th className="px-4 py-3 text-right font-medium">Margin</th>
+                                <th className="px-4 py-3 font-medium">Bayar</th>
                                 <th className="px-4 py-3"></th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-hairline">
                             {filtered.length === 0 && (
                                 <tr>
-                                    <td colSpan={9} className="px-4 py-6 text-center text-mute">
+                                    <td colSpan={10} className="px-4 py-6 text-center text-mute">
                                         {sales.length === 0 ? 'Belum ada penjualan.' : 'Tidak ada hasil.'}
                                     </td>
                                 </tr>
@@ -116,6 +117,9 @@ export default function Index({ sales }) {
                                     <td className={`px-4 py-3 text-right font-medium ${Number(s.margin_total) < 0 ? 'text-error' : 'text-ink'}`}>
                                         {formatRupiah(s.margin_total)}
                                     </td>
+                                    <td className="px-4 py-3">
+                                        <PaymentStatus sale={s} />
+                                    </td>
                                     <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                                         <IconButton
                                             icon={Trash2}
@@ -131,5 +135,23 @@ export default function Index({ sales }) {
                 </div>
             </div>
         </AuthenticatedLayout>
+    );
+}
+
+/** Sisa piutang dihitung dari nilai jual bersih dikurangi pembayaran yang tercatat. */
+function PaymentStatus({ sale }) {
+    const outstanding =
+        Number(sale.sell_total) -
+        Number(sale.fee_total) -
+        (sale.payments ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
+
+    if (outstanding <= 0.005) {
+        return <span className="rounded-full bg-hairline-soft px-2 py-0.5 text-[12px] text-body">Lunas</span>;
+    }
+
+    return (
+        <span className="rounded-full bg-error/10 px-2 py-0.5 text-[12px] font-medium text-error">
+            {formatRupiah(outstanding)}
+        </span>
     );
 }

@@ -138,6 +138,12 @@ function useNavigationGroups() {
                 ],
                 [
                     {
+                        name: "Kategori Produk",
+                        icon: icons.tag,
+                        href: route("product-categories.index"),
+                        current: route().current("product-categories.*"),
+                    },
+                    {
                         name: "Barang Jadi",
                         icon: icons.box,
                         href: route("finished-goods.index"),
@@ -197,6 +203,12 @@ function useNavigationGroups() {
                     current: route().current("sales.*"),
                 },
                 {
+                    name: "Piutang Pelanggan",
+                    icon: icons.wallet,
+                    href: route("receivables.index"),
+                    current: route().current("receivables.*"),
+                },
+                {
                     name: "Pelanggan",
                     icon: icons.users,
                     href: route("customers.index"),
@@ -243,7 +255,11 @@ function NavGroup({ group, onNavigate }) {
         return (
             <div className="space-y-1">
                 {sections.flat().map((item) => (
-                    <SidebarLink key={item.name} item={item} onNavigate={onNavigate} />
+                    <SidebarLink
+                        key={item.name}
+                        item={item}
+                        onNavigate={onNavigate}
+                    />
                 ))}
             </div>
         );
@@ -281,7 +297,11 @@ function NavGroup({ group, onNavigate }) {
                             }
                         >
                             {sectionItems.map((item) => (
-                                <SidebarLink key={item.name} item={item} onNavigate={onNavigate} />
+                                <SidebarLink
+                                    key={item.name}
+                                    item={item}
+                                    onNavigate={onNavigate}
+                                />
                             ))}
                         </div>
                     ))}
@@ -301,9 +321,13 @@ function SidebarContent({ onNavigate }) {
                     twigs.id
                 </Link>
             </div>
-            <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+            <nav className="flex-1 overflow-y-auto px-3 py-4">
                 {groups.map((group) => (
-                    <NavGroup key={group.title ?? "main"} group={group} onNavigate={onNavigate} />
+                    <NavGroup
+                        key={group.title ?? "main"}
+                        group={group}
+                        onNavigate={onNavigate}
+                    />
                 ))}
             </nav>
             <div className="border-t border-hairline p-3">
@@ -320,7 +344,9 @@ function SidebarContent({ onNavigate }) {
 }
 
 function lowStockItemHref(item) {
-    return item.type === 'finished_good' ? route('finished-goods.show', item.id) : route('raw-materials.index');
+    return item.type === "finished_good"
+        ? route("finished-goods.show", item.id)
+        : route("raw-materials.index");
 }
 
 export default function AuthenticatedLayout({ header, children }) {
@@ -343,7 +369,9 @@ export default function AuthenticatedLayout({ header, children }) {
                         onClick={() => setSidebarOpen(false)}
                     />
                     <div className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-canvas-elevated shadow-card">
-                        <SidebarContent onNavigate={() => setSidebarOpen(false)} />
+                        <SidebarContent
+                            onNavigate={() => setSidebarOpen(false)}
+                        />
                     </div>
                 </div>
             )}
@@ -387,25 +415,43 @@ export default function AuthenticatedLayout({ header, children }) {
                             </button>
                         </Dropdown.Trigger>
 
-                        <Dropdown.Content contentClasses="bg-canvas-elevated" width="72">
+                        <Dropdown.Content
+                            contentClasses="bg-canvas-elevated"
+                            width="72"
+                        >
                             <div className="border-b border-hairline px-4 py-3">
-                                <p className="text-[14px] font-medium text-ink">Stok Menipis</p>
+                                <p className="text-[14px] font-medium text-ink">
+                                    Stok Menipis
+                                </p>
                             </div>
                             {(!lowStock || lowStock.items.length === 0) && (
-                                <p className="px-4 py-4 text-[13px] text-mute">Semua stok masih aman.</p>
+                                <p className="px-4 py-4 text-[13px] text-mute">
+                                    Semua stok masih aman.
+                                </p>
                             )}
                             {lowStock?.items.map((item) => (
-                                <Dropdown.Link key={`${item.type}-${item.id}`} href={lowStockItemHref(item)}>
+                                <Dropdown.Link
+                                    key={`${item.type}-${item.id}`}
+                                    href={lowStockItemHref(item)}
+                                >
                                     <div className="flex items-center justify-between gap-3">
-                                        <span className="text-ink">{item.name}</span>
+                                        <span className="text-ink">
+                                            {item.name}
+                                        </span>
                                         <span className="flex-shrink-0 text-[12px] text-error">
-                                            {formatNumber(item.current_stock)} / min {formatNumber(item.min_stock)} {item.unit}
+                                            {formatNumber(item.current_stock)} /
+                                            min {formatNumber(item.min_stock)}{" "}
+                                            {item.unit}
                                         </span>
                                     </div>
                                 </Dropdown.Link>
                             ))}
                             {lowStock?.count > lowStock?.items.length && (
-                                <Dropdown.Link href={route('finished-goods.index')}>Lihat semua</Dropdown.Link>
+                                <Dropdown.Link
+                                    href={route("finished-goods.index")}
+                                >
+                                    Lihat semua
+                                </Dropdown.Link>
                             )}
                         </Dropdown.Content>
                     </Dropdown>

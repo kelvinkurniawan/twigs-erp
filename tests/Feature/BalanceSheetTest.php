@@ -43,7 +43,14 @@ class BalanceSheetTest extends TestCase
         );
     }
 
-    public function test_production_payable_is_included_in_liabilities(): void
+    /**
+     * Laporan ini memakai dasar kas: biaya jasa produksi baru diakui sebesar uang yang benar-benar
+     * dibayar. Karena itu sisa utang ke vendor sengaja TIDAK muncul sebagai kewajiban — kalau
+     * dimunculkan, laporannya jadi setengah akrual dan Laba Ditahan tidak lagi sama dengan Laba
+     * Bersih (lihat ReconciliationTest). Sisa utangnya tetap terlihat di halaman detail produksi
+     * lewat Production::amountOwed().
+     */
+    public function test_production_payable_is_not_a_liability_on_cash_basis(): void
     {
         $user = User::factory()->create();
         $bankAccount = $user->bankAccounts()->create([
@@ -75,9 +82,12 @@ class BalanceSheetTest extends TestCase
 
         $response->assertOk();
         $response->assertInertia(fn ($page) => $page
-            ->where('totalLiabilities', fn ($value) => abs($value - 120000) < 0.01)
+            ->where('totalLiabilities', fn ($value) => abs($value) < 0.01)
             ->etc()
         );
+
+        // tapi informasinya tidak hilang — masih bisa dilihat per produksi
+        $this->assertEqualsWithDelta(120000, $production->fresh()->amountOwed(), 0.01);
     }
 
     public function test_cancelled_production_is_not_a_liability(): void

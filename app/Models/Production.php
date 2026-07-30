@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Production extends Model
 {
@@ -44,13 +45,53 @@ class Production extends Model
         return (float) $this->payments()->sum('amount');
     }
 
-    public function costPerUnit(): ?float
+    /**
+     * Membagi biaya batch ke tiap baris output. Biaya bahan dibagi menurut bobot
+     * (quantity x weight), biaya jasa menurut vendor_cost yang disepakati per baris — tapi yang
+     * dibagi tetap pembayaran yang nyata tercatat, supaya total HPP selalu sama dengan
+     * material_cost_total + totalPaid().
+     *
+     * Sengaja tidak dibulatkan di sini; pembulatan hanya di tampilan, supaya jumlah alokasi
+     * tidak pernah meleset dari totalnya.
+     *
+     * @return \Illuminate\Support\Collection<int, array{item_id: int, finished_good_id: int, quantity_produced: float, weight_total: float, material_cost: float, conversion_cost: float, total_cost: float, cost_per_unit: float|null}>
+     */
+    public function costBreakdown(): Collection
     {
-        if ($this->quantity_produced === null || (float) $this->quantity_produced <= 0) {
-            return null;
-        }
+        $items = $this->items;
+        $weightBase = $items->sum(fn (ProductionItem $item) => $item->weightTotal());
+        $vendorBase = (float) $items->sum('vendor_cost');
+        $quantityBase = (float) $items->sum('quantity_produced');
+        $materialTotal = (float) $this->material_cost_total;
+        $paidTotal = $this->totalPaid();
 
-        return ((float) $this->material_cost_total + $this->totalPaid()) / (float) $this->quantity_produced;
+        return $items->map(function (ProductionItem $item) use ($weightBase, $vendorBase, $quantityBase, $materialTotal, $paidTotal) {
+            $quantity = (float) $item->quantity_produced;
+
+            $materialShare = match (true) {
+                $weightBase > 0 => $item->weightTotal() / $weightBase,
+                $quantityBase > 0 => $quantity / $quantityBase,
+                default => 0.0,
+            };
+
+            // vendor_cost belum diisi di semua baris — jatuhkan ke porsi bobot
+            $vendorShare = $vendorBase > 0 ? (float) $item->vendor_cost / $vendorBase : $materialShare;
+
+            $materialCost = $materialTotal * $materialShare;
+            $conversionCost = $paidTotal * $vendorShare;
+            $totalCost = $materialCost + $conversionCost;
+
+            return [
+                'item_id' => $item->id,
+                'finished_good_id' => $item->finished_good_id,
+                'quantity_produced' => $quantity,
+                'weight_total' => $item->weightTotal(),
+                'material_cost' => $materialCost,
+                'conversion_cost' => $conversionCost,
+                'total_cost' => $totalCost,
+                'cost_per_unit' => $quantity > 0 ? $totalCost / $quantity : null,
+            ];
+        });
     }
 
     /**
@@ -81,9 +122,17 @@ class Production extends Model
         return $this->belongsTo(RawMaterial::class);
     }
 
+    /**
+     * ponytail: relasi legacy — hasil produksi sekarang di items(). Hapus setelah rilis stabil.
+     */
     public function finishedGood(): BelongsTo
     {
         return $this->belongsTo(FinishedGood::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(ProductionItem::class);
     }
 
     public function payments(): HasMany

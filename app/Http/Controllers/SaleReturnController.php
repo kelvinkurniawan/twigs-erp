@@ -30,6 +30,7 @@ class SaleReturnController extends Controller
 
             $replacementGoodId = $request->validated('replacement_finished_good_id');
             $replacementValue = 0;
+            $replacementHppUnit = null;
 
             if ($replacementGoodId) {
                 $replacementGood = FinishedGood::findOrFail($replacementGoodId);
@@ -42,6 +43,8 @@ class SaleReturnController extends Controller
                 }
 
                 $replacementValue = $replacementQuantity * (float) $request->validated('replacement_sell_unit_price');
+                // HPP barang pengganti dibekukan di sini, sama seperti sale_items.hpp_unit saat penjualan
+                $replacementHppUnit = $replacementGood->avgCost();
             }
 
             $priceDifference = $replacementValue - $returnedValue;
@@ -52,6 +55,7 @@ class SaleReturnController extends Controller
                 'replacement_finished_good_id' => $replacementGoodId,
                 'replacement_quantity' => $request->validated('replacement_quantity'),
                 'replacement_sell_unit_price' => $request->validated('replacement_sell_unit_price'),
+                'replacement_hpp_unit' => $replacementHppUnit,
                 'price_difference' => $priceDifference,
                 'bank_account_id' => $request->validated('bank_account_id'),
                 'date' => $request->validated('date'),

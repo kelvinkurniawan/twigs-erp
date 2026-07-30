@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToUser;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,8 +14,9 @@ class FinishedGood extends Model
 {
     use BelongsToUser;
 
+    // ponytail: 'category' kolom legacy teks bebas, diganti product_category_id. Hapus setelah rilis stabil.
     protected $fillable = [
-        'user_id', 'name', 'sku', 'barcode', 'category', 'unit',
+        'user_id', 'name', 'sku', 'barcode', 'category', 'product_category_id', 'unit',
         'sell_price', 'min_stock', 'is_active', 'photo_path', 'notes',
     ];
 
@@ -27,14 +29,51 @@ class FinishedGood extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function productCategory(): BelongsTo
+    {
+        return $this->belongsTo(ProductCategory::class);
+    }
+
     public function purchases(): HasMany
     {
         return $this->hasMany(FinishedGoodPurchase::class);
     }
 
+    /**
+     * ponytail: relasi legacy — dipakai hanya untuk guard "sudah punya transaksi". Stok & HPP
+     * sekarang selalu lewat productionItems(). Hapus setelah rilis stabil.
+     */
     public function productions(): HasMany
     {
         return $this->hasMany(Production::class);
+    }
+
+    public function productionItems(): HasMany
+    {
+        return $this->hasMany(ProductionItem::class);
+    }
+
+    /**
+     * Baris output dari produksi yang sudah selesai — sumber tunggal stok masuk & nilai HPP
+     * yang berasal dari produksi.
+     */
+    public function completedProductionItems(): HasMany
+    {
+        return $this->productionItems()->whereHas('production', fn ($query) => $query->where('status', 'completed'));
+    }
+
+    /**
+     * Sama seperti completedProductionItems(), tapi sekalian memuat konteks yang dibutuhkan
+     * Production::costBreakdown() (baris saudara + total pembayaran) supaya alokasi tidak
+     * query ulang untuk setiap baris.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, ProductionItem>
+     */
+    private function allocatedProductionItems(): EloquentCollection
+    {
+        return $this->completedProductionItems()
+            ->with(['production' => fn ($query) => $query->with('items')->withSum('payments', 'amount')])
+            ->get();
     }
 
     public function saleItems(): HasMany
@@ -60,29 +99,65 @@ class FinishedGood extends Model
 
     public function currentStock(): float
     {
-        return (float) $this->productions()->where('status', 'completed')->sum('quantity_produced')
+        return (float) $this->completedProductionItems()->sum('quantity_produced')
             + (float) $this->purchases()->sum('quantity')
             - (float) $this->saleItems()->sum('quantity')
             + (float) $this->returnsReceived()->sum('returned_quantity')
             - (float) $this->returnsIssued()->sum('replacement_quantity');
     }
 
+    /**
+     * Total biaya semua barang ini yang pernah masuk stok — porsi batch produksi yang jatuh ke
+     * barang ini, ditambah pembelian barang jadi.
+     */
+    public function inboundValue(): float
+    {
+        // porsi batch yang jatuh ke barang ini saja, bukan seluruh nilai produksinya
+        $productionValue = $this->allocatedProductionItems()
+            ->sum(fn (ProductionItem $item) => $item->allocation()['total_cost']);
+
+        return $productionValue + (float) $this->purchases()->sum('total_price');
+    }
+
+    /**
+     * HPP barang ini yang sudah dibebankan ke Laba Rugi, memakai angka yang dibekukan saat
+     * transaksi terjadi. User::costOfGoodsSold() adalah penjumlahan method ini atas semua barang.
+     */
+    public function costOfGoodsSoldValue(): float
+    {
+        $sold = (float) $this->saleItems()->sum('hpp_total');
+
+        // barang ini diretur balik ke stok, jadi HPP-nya dibatalkan
+        $returnedBack = $this->returnsReceived()->with('saleItem:id,hpp_unit')->get()
+            ->sum(fn (SaleReturn $return) => (float) $return->returned_quantity * (float) ($return->saleItem->hpp_unit ?? 0));
+
+        // barang ini keluar sebagai pengganti saat tukar, jadi HPP-nya dibebankan
+        $replacementOut = (float) $this->returnsIssued()->get()
+            ->sum(fn (SaleReturn $return) => (float) $return->replacement_quantity * (float) $return->replacement_hpp_unit);
+
+        return $sold - $returnedBack + $replacementOut;
+    }
+
+    /**
+     * Nilai persediaan barang ini = yang pernah masuk dikurangi yang sudah dibebankan.
+     */
+    public function inventoryValue(): float
+    {
+        return $this->inboundValue() - $this->costOfGoodsSoldValue();
+    }
+
+    /**
+     * Rata-rata HPP per unit. Dipakai untuk menentukan hpp_unit saat penjualan baru dicatat dan
+     * untuk tampilan — BUKAN untuk menilai persediaan di Neraca; lihat inventoryValue().
+     */
     public function avgCost(): float
     {
         // dibagi total qty yang PERNAH masuk (bukan currentStock()) — kalau dibagi stok saat ini,
         // avg cost akan naik palsu setiap kali ada barang terjual (nilai tetap sama, stok berkurang).
-        $totalInboundQty = (float) $this->productions()->where('status', 'completed')->sum('quantity_produced')
+        $totalInboundQty = (float) $this->completedProductionItems()->sum('quantity_produced')
             + (float) $this->purchases()->sum('quantity');
 
-        if ($totalInboundQty <= 0) {
-            return 0.0;
-        }
-
-        $completedProductions = $this->productions()->where('status', 'completed')->withSum('payments', 'amount')->get();
-        $productionValue = $completedProductions->sum(fn (Production $p) => (float) $p->material_cost_total + $p->totalPaid());
-        $purchaseValue = (float) $this->purchases()->sum('total_price');
-
-        return ($productionValue + $purchaseValue) / $totalInboundQty;
+        return $totalInboundQty > 0 ? $this->inboundValue() / $totalInboundQty : 0.0;
     }
 
     public function isLowStock(): bool
@@ -112,14 +187,13 @@ class FinishedGood extends Model
                 'value' => (float) $p->total_price,
             ]);
 
-        $productionEvents = $this->productions()->where('status', 'completed')
-            ->orderBy('completed_at')->orderBy('id')->get()
-            ->map(fn (Production $p) => [
-                'date' => $p->completed_at,
+        $productionEvents = $this->allocatedProductionItems()
+            ->map(fn (ProductionItem $item) => [
+                'date' => $item->production->completed_at,
                 'source' => 'Produksi',
-                'quantity' => (float) $p->quantity_produced,
-                'unit_cost' => $p->costPerUnit(),
-                'value' => (float) $p->material_cost_total + $p->totalPaid(),
+                'quantity' => (float) $item->quantity_produced,
+                'unit_cost' => $item->allocation()['cost_per_unit'] ?? 0.0,
+                'value' => $item->allocation()['total_cost'],
             ]);
 
         $cumulativeQty = 0.0;
@@ -159,13 +233,12 @@ class FinishedGood extends Model
                 'quantity' => (float) $p->quantity,
             ]);
 
-        $productionEvents = $this->productions()->where('status', 'completed')
-            ->orderBy('completed_at')->orderBy('id')->get()
-            ->map(fn (Production $p) => [
-                'date' => $p->completed_at,
+        $productionEvents = $this->completedProductionItems()->with('production:id,completed_at')->get()
+            ->map(fn (ProductionItem $item) => [
+                'date' => $item->production->completed_at,
                 'source' => 'Produksi',
                 'type' => 'in',
-                'quantity' => (float) $p->quantity_produced,
+                'quantity' => (float) $item->quantity_produced,
             ]);
 
         $saleEvents = $this->saleItems()->with('sale:id,date')->get()

@@ -25,9 +25,10 @@ class DashboardController extends Controller
         $finishedGoods = $user->finishedGoods()->get();
         $lowStockItems = $user->lowStockItems();
 
+        // dasar penilaian yang sama dengan Neraca — lihat User::finishedGoodInventoryValue()
         $rawMaterialValue = $user->rawMaterials()->get()
-            ->sum(fn (RawMaterial $material) => $material->currentStock() * $material->avgCost());
-        $finishedGoodValue = $finishedGoods->sum(fn (FinishedGood $good) => $good->currentStock() * $good->avgCost());
+            ->sum(fn (RawMaterial $material) => $material->inventoryValue());
+        $finishedGoodValue = $user->finishedGoodInventoryValue() + $user->workInProcessValue();
 
         $productionsInProgress = $user->productions()->where('status', 'in_progress')->count();
 

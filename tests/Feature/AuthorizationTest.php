@@ -106,4 +106,22 @@ class AuthorizationTest extends TestCase
 
         $this->assertNotNull($sale->fresh());
     }
+
+    public function test_user_cannot_update_or_destroy_another_users_product_category(): void
+    {
+        $owner = User::factory()->create();
+        $intruder = User::factory()->create();
+
+        $category = $owner->productCategories()->create(['name' => 'Celana', 'weight' => 0.7]);
+
+        $this->actingAs($intruder)
+            ->patch(route('product-categories.update', $category), ['name' => 'Hacked', 'weight' => 9])
+            ->assertNotFound();
+
+        $this->actingAs($intruder)
+            ->delete(route('product-categories.destroy', $category))
+            ->assertNotFound();
+
+        $this->assertSame('Celana', $category->fresh()->name);
+    }
 }

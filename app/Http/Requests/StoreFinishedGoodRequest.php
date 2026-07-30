@@ -28,7 +28,10 @@ class StoreFinishedGoodRequest extends FormRequest
                     ->ignore($this->route('finished_good')),
             ],
             'barcode' => ['nullable', 'string', 'max:100'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'product_category_id' => [
+                'required',
+                Rule::exists('product_categories', 'id')->where('user_id', Auth::id()),
+            ],
             'unit' => ['required', 'string', 'max:50'],
             'sell_price' => ['nullable', 'numeric', 'min:0'],
             'min_stock' => ['nullable', 'numeric', 'min:0'],

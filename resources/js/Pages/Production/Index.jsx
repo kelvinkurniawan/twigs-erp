@@ -12,7 +12,7 @@ import { Head, useForm, router } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 
-export default function Index({ productions, rawMaterials, finishedGoods, productionVendors, filters }) {
+export default function Index({ productions, rawMaterials, productionVendors, filters }) {
     const [showForm, setShowForm] = useState(false);
     const [search, setSearch] = useState('');
     const [month, setMonth] = useState(filters.month ?? '');
@@ -30,7 +30,6 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
         production_vendor_id: '',
         agreed_vendor_cost: '',
         quantity_used: '',
-        finished_good_id: finishedGoods[0]?.id ?? '',
         date: new Date().toISOString().slice(0, 10),
         notes: '',
     });
@@ -48,8 +47,10 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
     const selectedMaterial = rawMaterials.find((m) => m.id === Number(data.raw_material_id));
     const materialCostPreview = (Number(data.quantity_used) || 0) * (selectedMaterial?.avg_cost ?? 0);
 
+    const outputNames = (p) => p.items.map((item) => item.finished_good.name);
+
     const filtered = productions.data.filter((p) =>
-        [p.raw_material.name, p.finished_good.name].join(' ').toLowerCase().includes(search.toLowerCase())
+        [p.raw_material.name, ...outputNames(p)].join(' ').toLowerCase().includes(search.toLowerCase())
     );
 
     return (
@@ -73,69 +74,50 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
             <Head title="Produksi" />
 
             <SlideOver title="Mulai Produksi" show={showForm} onClose={() => setShowForm(false)}>
-                {rawMaterials.length === 0 || finishedGoods.length === 0 ? (
+                {rawMaterials.length === 0 ? (
                     <p className="text-[14px] text-mute">
-                        Tambahkan bahan mentah dan barang jadi terlebih dahulu.
+                        Tambahkan bahan mentah terlebih dahulu.
                     </p>
                 ) : (
                     <form onSubmit={submit} className="space-y-5">
                         <div>
                             <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-normal text-faint">
-                                Konversi Bahan → Barang Jadi
+                                Bahan Yang Dipakai
                             </p>
-                            <div className="flex items-start gap-2">
-                                <div className="flex-1 space-y-2">
-                                    <select
-                                        id="raw_material_id"
-                                        className="block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
-                                        value={data.raw_material_id}
-                                        onChange={(e) => setData('raw_material_id', e.target.value)}
-                                    >
-                                        {rawMaterials.map((m) => (
-                                            <option key={m.id} value={m.id}>
-                                                {m.name} (stok: {formatNumber(m.current_stock)} {m.unit})
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <TextInput
-                                        id="quantity_used"
-                                        type="number"
-                                        step="0.01"
-                                        placeholder={`Jumlah dipakai (${selectedMaterial?.unit ?? ''})`}
-                                        className="block w-full"
-                                        value={data.quantity_used}
-                                        onChange={(e) => setData('quantity_used', e.target.value)}
-                                    />
-                                    <InputError message={errors.raw_material_id} />
-                                    <InputError message={errors.quantity_used} />
-                                </div>
-
-                                <ArrowRight className="mt-2.5 h-5 w-5 flex-shrink-0 text-faint" />
-
-                                <div className="flex-1 space-y-2">
-                                    <select
-                                        id="finished_good_id"
-                                        className="block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
-                                        value={data.finished_good_id}
-                                        onChange={(e) => setData('finished_good_id', e.target.value)}
-                                    >
-                                        {finishedGoods.map((g) => (
-                                            <option key={g.id} value={g.id}>
-                                                {g.name} ({g.unit})
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <p className="text-[12px] text-mute">
-                                        Jumlah jadi diisi nanti saat produksi ditandai selesai.
-                                    </p>
-                                    <InputError message={errors.finished_good_id} />
-                                </div>
+                            <div className="space-y-2">
+                                <select
+                                    id="raw_material_id"
+                                    className="block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                                    value={data.raw_material_id}
+                                    onChange={(e) => setData('raw_material_id', e.target.value)}
+                                >
+                                    {rawMaterials.map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.name} (stok: {formatNumber(m.current_stock)} {m.unit})
+                                        </option>
+                                    ))}
+                                </select>
+                                <TextInput
+                                    id="quantity_used"
+                                    type="number"
+                                    step="0.01"
+                                    placeholder={`Jumlah dipakai (${selectedMaterial?.unit ?? ''})`}
+                                    className="block w-full"
+                                    value={data.quantity_used}
+                                    onChange={(e) => setData('quantity_used', e.target.value)}
+                                />
+                                <InputError message={errors.raw_material_id} />
+                                <InputError message={errors.quantity_used} />
                             </div>
                             {materialCostPreview > 0 && (
                                 <p className="mt-2 text-[12px] text-mute">
                                     Estimasi biaya bahan: {formatRupiah(materialCostPreview)}
                                 </p>
                             )}
+                            <p className="mt-2 text-[12px] text-mute">
+                                Barang jadi yang dihasilkan diisi nanti saat produksi ditandai selesai — satu
+                                produksi bisa menghasilkan beberapa jenis barang sekaligus.
+                            </p>
                         </div>
 
                         <hr className="border-hairline" />
@@ -236,16 +218,15 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
                             <tr>
                                 <th className="px-4 py-3 font-medium">No</th>
                                 <th className="px-4 py-3 font-medium">Tanggal</th>
-                                <th className="px-4 py-3 font-medium">Konversi</th>
+                                <th className="px-4 py-3 font-medium">Bahan → Hasil</th>
                                 <th className="px-4 py-3 font-medium">Vendor</th>
-                                <th className="px-4 py-3 text-right font-medium">HPP/unit</th>
                                 <th className="px-4 py-3 font-medium">Status</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-hairline">
                             {filtered.length === 0 && (
                                 <tr>
-                                    <td colSpan={6} className="px-4 py-6 text-center text-mute">
+                                    <td colSpan={5} className="px-4 py-6 text-center text-mute">
                                         {productions.data.length === 0 ? 'Belum ada catatan produksi.' : 'Tidak ada hasil.'}
                                     </td>
                                 </tr>
@@ -265,15 +246,14 @@ export default function Index({ productions, rawMaterials, finishedGoods, produc
                                             </span>
                                             <ArrowRight className="h-3.5 w-3.5 flex-shrink-0 text-faint" />
                                             <span>
-                                                {p.quantity_produced && `${formatNumber(p.quantity_produced)} ${p.finished_good.unit} `}
-                                                {p.finished_good.name}
+                                                {p.items.length === 0
+                                                    ? 'belum ditentukan'
+                                                    : outputNames(p)[0] +
+                                                      (p.items.length > 1 ? ` +${p.items.length - 1} lainnya` : '')}
                                             </span>
                                         </div>
                                     </td>
                                     <td className="px-4 py-3 text-body">{p.production_vendor?.name ?? 'Internal'}</td>
-                                    <td className="px-4 py-3 text-right text-ink">
-                                        {p.cost_per_unit !== null ? formatRupiah(p.cost_per_unit) : '-'}
-                                    </td>
                                     <td className="px-4 py-3">
                                         <div className="flex flex-wrap items-center gap-1">
                                             <ProductionStatusBadge production={p} />

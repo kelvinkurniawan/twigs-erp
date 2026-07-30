@@ -62,7 +62,14 @@ export default function Show({ finishedGood, stockLedger, costHistory, channelRe
                                 </div>
                                 <div>
                                     <dt className="text-mute">Kategori</dt>
-                                    <dd className="mt-1 text-ink">{finishedGood.category || '-'}</dd>
+                                    <dd className="mt-1 text-ink">
+                                        {finishedGood.product_category?.name || '-'}
+                                        {finishedGood.product_category && (
+                                            <span className="ml-1 text-mute">
+                                                (bobot {formatNumber(finishedGood.product_category.weight)})
+                                            </span>
+                                        )}
+                                    </dd>
                                 </div>
                                 <div>
                                     <dt className="text-mute">Satuan</dt>

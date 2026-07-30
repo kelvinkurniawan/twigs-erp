@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PaySaleRequest;
 use App\Http\Requests\StoreSaleRequest;
 use App\Models\FinishedGood;
 use App\Models\Sale;
+use App\Models\SalePayment;
 use App\Models\SalesChannel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +20,7 @@ class SaleController extends Controller
     {
         return Inertia::render('Sale/Index', [
             'sales' => Auth::user()->sales()
-                ->with(['bankAccount:id,bank_name', 'customer:id,name', 'salesChannel:id,name', 'items.finishedGood:id,name,unit'])
+                ->with(['bankAccount:id,bank_name', 'customer:id,name', 'salesChannel:id,name', 'items.finishedGood:id,name,unit', 'payments:id,sale_id,amount'])
                 ->latest('date')
                 ->latest('id')
                 ->get(),
@@ -55,6 +57,7 @@ class SaleController extends Controller
             'customer:id,name,phone,address',
             'salesChannel:id,name,fee_percentage',
             'items.finishedGood:id,name,unit',
+            'payments' => fn ($query) => $query->with('bankAccount:id,bank_name')->latest('paid_at')->latest('id'),
             'returns.saleItem.finishedGood:id,name,unit',
             'returns.replacementFinishedGood:id,name,unit',
             'returns.bankAccount:id,bank_name',
@@ -109,16 +112,27 @@ class SaleController extends Controller
 
             $sale->items()->createMany($lineItems);
 
-            $sale->cashflow()->create([
-                'user_id' => Auth::id(),
-                'bank_account_id' => $sale->bank_account_id,
-                'date' => $sale->date,
-                'type' => 'in',
-                'source' => 'sale',
-                'category' => "Penjualan - {$salesChannel->name}",
-                'amount' => $sellTotal - $feeTotal,
-                'description' => $sale->notes,
-            ]);
+            // Uang yang diterima saat penjualan dicatat. Default lunas; kalau pelanggan ambil
+            // barang dulu, sisanya jadi piutang dan dicicil lewat pay().
+            $receivable = $sale->receivableTotal();
+            $paid = $request->validated('paid_amount') === null
+                ? $receivable
+                : (float) $request->validated('paid_amount');
+
+            if ($paid > $receivable + 0.005) {
+                throw ValidationException::withMessages([
+                    'paid_amount' => 'Uang diterima melebihi total yang harus dibayar.',
+                ]);
+            }
+
+            if ($paid > 0) {
+                $this->recordPayment($sale, [
+                    'bank_account_id' => $sale->bank_account_id,
+                    'amount' => $paid,
+                    'paid_at' => $sale->date,
+                    'notes' => null,
+                ]);
+            }
         });
 
         return redirect()->route('sales.index');
@@ -153,7 +167,10 @@ class SaleController extends Controller
 
     public function update(StoreSaleRequest $request, Sale $sale)
     {
-        DB::transaction(function () use ($request, $sale) {
+        $paidBefore = $sale->totalPaid();
+        $receivableBefore = $sale->receivableTotal();
+
+        DB::transaction(function () use ($request, $sale, $paidBefore, $receivableBefore) {
             // hapus item lama duluan — currentStock()/avgCost() query langsung ke sale_items,
             // jadi begitu dihapus, pengecekan stok di bawah otomatis benar tanpa perlu logic tambahan.
             $sale->items()->delete();
@@ -184,13 +201,29 @@ class SaleController extends Controller
 
             $sale->items()->createMany($lineItems);
 
-            $sale->cashflow()->update([
-                'bank_account_id' => $sale->bank_account_id,
-                'date' => $sale->date,
-                'category' => "Penjualan - {$salesChannel->name}",
-                'amount' => $sellTotal - $feeTotal,
-                'description' => $sale->notes,
-            ]);
+            // ponytail: kalau penjualan ini tunai lunas dengan satu pembayaran, ikutkan
+            // pembayarannya ke total yang baru — itu kasus terbanyak saat mengedit. Penjualan
+            // kredit atau yang sudah dicicil tidak disentuh; kalau totalnya turun di bawah yang
+            // sudah dibayar, pengguna diminta membetulkan pembayarannya sendiri.
+            $payments = $sale->payments()->get();
+            $paid = (float) $payments->sum('amount');
+            $receivable = $sale->receivableTotal();
+
+            if ($payments->count() === 1 && abs($paid - $paidBefore) < 0.005 && abs($paidBefore - $receivableBefore) < 0.005) {
+                $payment = $payments->first();
+                $payment->update(['amount' => $receivable, 'paid_at' => $sale->date]);
+                $payment->cashflow()->update([
+                    'bank_account_id' => $sale->bank_account_id,
+                    'date' => $sale->date,
+                    'category' => "Penjualan - {$salesChannel->name}",
+                    'amount' => $receivable,
+                    'description' => $sale->notes,
+                ]);
+            } elseif ($paid > $receivable + 0.005) {
+                throw ValidationException::withMessages([
+                    'items' => 'Total penjualan jadi lebih kecil dari uang yang sudah diterima. Betulkan dulu riwayat pembayarannya.',
+                ]);
+            }
         });
 
         return redirect()->route('sales.show', $sale);
@@ -201,6 +234,81 @@ class SaleController extends Controller
         $sale->delete();
 
         return redirect()->route('sales.index');
+    }
+
+    public function pay(PaySaleRequest $request, Sale $sale)
+    {
+        $this->assertNotOverpaying($sale, (float) $request->validated('amount'));
+
+        DB::transaction(fn () => $this->recordPayment($sale, $request->validated()));
+
+        return redirect()->route('sales.show', $sale);
+    }
+
+    public function updatePayment(PaySaleRequest $request, Sale $sale, SalePayment $payment)
+    {
+        abort_if($payment->sale_id !== $sale->id, 404);
+
+        $this->assertNotOverpaying($sale, (float) $request->validated('amount') - (float) $payment->amount);
+
+        DB::transaction(function () use ($request, $sale, $payment) {
+            $payment->update($request->validated());
+
+            $payment->cashflow()->update([
+                'bank_account_id' => $payment->bank_account_id,
+                'date' => $payment->paid_at,
+                'category' => $this->paymentCategory($sale),
+                'amount' => $payment->amount,
+                'description' => $payment->notes,
+            ]);
+        });
+
+        return redirect()->route('sales.show', $sale);
+    }
+
+    public function destroyPayment(Sale $sale, SalePayment $payment)
+    {
+        abort_if($payment->sale_id !== $sale->id, 404);
+
+        // cashflow-nya ikut terhapus lewat cascade di kolom cashflows.sale_payment_id
+        $payment->delete();
+
+        return redirect()->route('sales.show', $sale);
+    }
+
+    /**
+     * Setiap penerimaan uang selalu berpasangan dengan satu baris cashflow, jadi saldo rekening
+     * dan piutang tidak mungkin lari.
+     */
+    private function recordPayment(Sale $sale, array $attributes): void
+    {
+        $payment = $sale->payments()->create($attributes);
+
+        $payment->cashflow()->create([
+            'user_id' => $sale->user_id,
+            'bank_account_id' => $payment->bank_account_id,
+            'sale_id' => $sale->id,
+            'date' => $payment->paid_at,
+            'type' => 'in',
+            'source' => 'sale',
+            'category' => $this->paymentCategory($sale),
+            'amount' => $payment->amount,
+            'description' => $payment->notes ?? $sale->notes,
+        ]);
+    }
+
+    private function paymentCategory(Sale $sale): string
+    {
+        return 'Penjualan - '.$sale->salesChannel->name;
+    }
+
+    private function assertNotOverpaying(Sale $sale, float $delta): void
+    {
+        if ($delta > $sale->amountOwed() + 0.005) {
+            throw ValidationException::withMessages([
+                'amount' => 'Jumlah melebihi sisa piutang penjualan ini.',
+            ]);
+        }
     }
 
     private function assertStockAvailable(Collection $items, Collection $finishedGoods): void

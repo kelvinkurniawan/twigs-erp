@@ -14,7 +14,7 @@ class SaleReturn extends Model
     protected $fillable = [
         'user_id', 'sale_item_id', 'returned_quantity',
         'replacement_finished_good_id', 'replacement_quantity', 'replacement_sell_unit_price',
-        'price_difference', 'bank_account_id', 'date', 'reason', 'notes',
+        'replacement_hpp_unit', 'price_difference', 'bank_account_id', 'date', 'reason', 'notes',
     ];
 
     protected $casts = [
@@ -22,6 +22,7 @@ class SaleReturn extends Model
         'returned_quantity' => 'decimal:2',
         'replacement_quantity' => 'decimal:2',
         'replacement_sell_unit_price' => 'decimal:2',
+        'replacement_hpp_unit' => 'decimal:2',
         'price_difference' => 'decimal:2',
     ];
 

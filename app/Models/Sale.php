@@ -51,9 +51,56 @@ class Sale extends Model
         return $this->hasMany(SaleItem::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SalePayment::class);
+    }
+
+    /**
+     * ponytail: relasi legacy — cashflow sekarang digantung ke sale_payments. Dipertahankan
+     * karena kolom cashflows.sale_id masih terisi dan berguna untuk menelusuri asal transaksi.
+     */
     public function cashflow(): HasOne
     {
         return $this->hasOne(Cashflow::class);
+    }
+
+    /**
+     * Nilai yang harus diterima dari penjualan ini. Fee channel dipotong di muka karena
+     * marketplace memang mencairkan sudah bersih.
+     */
+    public function receivableTotal(): float
+    {
+        return (float) $this->sell_total - (float) $this->fee_total;
+    }
+
+    /**
+     * Pakai relasi/agregat yang sudah dimuat kalau ada, supaya listing tidak query per baris.
+     */
+    public function totalPaid(): float
+    {
+        if ($this->relationLoaded('payments')) {
+            return (float) $this->payments->sum('amount');
+        }
+
+        if (array_key_exists('payments_sum_amount', $this->attributes)) {
+            return (float) ($this->attributes['payments_sum_amount'] ?? 0);
+        }
+
+        return (float) $this->payments()->sum('amount');
+    }
+
+    /**
+     * Sisa piutang — uang yang masih ada di tangan pelanggan.
+     */
+    public function amountOwed(): float
+    {
+        return $this->receivableTotal() - $this->totalPaid();
+    }
+
+    public function isPaidOff(): bool
+    {
+        return $this->amountOwed() <= 0.005;
     }
 
     public function returns(): HasManyThrough

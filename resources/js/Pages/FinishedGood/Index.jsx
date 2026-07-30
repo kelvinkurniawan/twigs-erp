@@ -11,7 +11,7 @@ import { Head, useForm, router } from '@inertiajs/react';
 import { ImageOff, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-export default function Index({ finishedGoods }) {
+export default function Index({ finishedGoods, productCategories }) {
     const [showForm, setShowForm] = useState(false);
     const [editing, setEditing] = useState(null);
     const [photoPreview, setPhotoPreview] = useState(null);
@@ -25,7 +25,7 @@ export default function Index({ finishedGoods }) {
         name: '',
         sku: '',
         barcode: '',
-        category: '',
+        product_category_id: '',
         unit: '',
         sell_price: '',
         min_stock: '',
@@ -53,7 +53,7 @@ export default function Index({ finishedGoods }) {
             name: good.name,
             sku: good.sku ?? '',
             barcode: good.barcode ?? '',
-            category: good.category ?? '',
+            product_category_id: good.product_category_id ?? '',
             unit: good.unit,
             sell_price: good.sell_price ?? '',
             min_stock: good.min_stock ?? '',
@@ -99,10 +99,10 @@ export default function Index({ finishedGoods }) {
     };
 
     const units = [...new Set(finishedGoods.map((g) => g.unit))].sort();
-    const categories = [...new Set(finishedGoods.map((g) => g.category).filter(Boolean))].sort();
+    const categoryNames = [...new Set(finishedGoods.map((g) => g.product_category?.name).filter(Boolean))].sort();
 
     const filtered = finishedGoods.filter((g) => {
-        const matchesSearch = [g.name, g.sku, g.barcode, g.category, g.unit]
+        const matchesSearch = [g.name, g.sku, g.barcode, g.product_category?.name, g.unit]
             .join(' ')
             .toLowerCase()
             .includes(search.toLowerCase());
@@ -111,7 +111,7 @@ export default function Index({ finishedGoods }) {
             (stockFilter === 'available' && g.current_stock > 0) ||
             (stockFilter === 'empty' && g.current_stock <= 0);
         const matchesUnit = unitFilter === '' || g.unit === unitFilter;
-        const matchesCategory = categoryFilter === '' || g.category === categoryFilter;
+        const matchesCategory = categoryFilter === '' || g.product_category?.name === categoryFilter;
         const matchesStatus =
             statusFilter === 'all' ||
             (statusFilter === 'active' && g.is_active) ||
@@ -203,15 +203,21 @@ export default function Index({ finishedGoods }) {
 
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <InputLabel htmlFor="category" value="Kategori (opsional)" />
-                            <TextInput
-                                id="category"
-                                className="mt-1 block w-full"
-                                placeholder="cth. Dewasa, Anak, Motif A"
-                                value={data.category}
-                                onChange={(e) => setData('category', e.target.value)}
-                            />
-                            <InputError message={errors.category} className="mt-1" />
+                            <InputLabel htmlFor="product_category_id" value="Kategori" />
+                            <select
+                                id="product_category_id"
+                                className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                                value={data.product_category_id}
+                                onChange={(e) => setData('product_category_id', e.target.value)}
+                            >
+                                <option value="">Pilih kategori...</option>
+                                {productCategories.map((category) => (
+                                    <option key={category.id} value={category.id}>
+                                        {category.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={errors.product_category_id} className="mt-1" />
                         </div>
 
                         <div>
@@ -320,7 +326,7 @@ export default function Index({ finishedGoods }) {
                         onChange={(e) => setCategoryFilter(e.target.value)}
                     >
                         <option value="">Semua Kategori</option>
-                        {categories.map((category) => (
+                        {categoryNames.map((category) => (
                             <option key={category} value={category}>
                                 {category}
                             </option>
@@ -381,7 +387,7 @@ export default function Index({ finishedGoods }) {
                                     </td>
                                     <td className="px-4 py-3 text-ink">{g.name}</td>
                                     <td className="px-4 py-3 text-body">{g.sku || '-'}</td>
-                                    <td className="px-4 py-3 text-body">{g.category || '-'}</td>
+                                    <td className="px-4 py-3 text-body">{g.product_category?.name || '-'}</td>
                                     <td className="px-4 py-3 text-body">{g.unit}</td>
                                     <td className="px-4 py-3 text-right">
                                         <span className={g.is_low_stock ? 'font-medium text-error' : 'text-ink'}>

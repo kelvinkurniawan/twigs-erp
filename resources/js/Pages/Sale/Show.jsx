@@ -9,7 +9,7 @@ import SlideOver from '@/Components/SlideOver';
 import TextInput from '@/Components/TextInput';
 import { formatDate, formatNumber, formatRupiah } from '@/lib/format';
 import { confirmDialog } from '@/lib/swal';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Pencil, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -119,6 +119,8 @@ export default function Show({ sale, storeProfile, bankAccounts, finishedGoods }
                                 ))}
                             </div>
                         </div>
+
+                        <PaymentPanel sale={sale} bankAccounts={bankAccounts} />
 
                         {sale.returns.length > 0 && (
                             <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
@@ -489,6 +491,227 @@ function Nota({ sale, storeProfile }) {
                 notes={sale.notes}
                 footerNote={storeProfile.receipt_note || 'Terima kasih'}
             />
+        </div>
+    );
+}
+
+function PaymentPanel({ sale, bankAccounts }) {
+    const [editingId, setEditingId] = useState(null);
+
+    const receivable = Number(sale.sell_total) - Number(sale.fee_total);
+    const paid = sale.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const outstanding = receivable - paid;
+
+    const payForm = useForm({
+        bank_account_id: bankAccounts[0]?.id ?? '',
+        amount: '',
+        paid_at: new Date().toISOString().slice(0, 10),
+        notes: '',
+    });
+
+    const editForm = useForm({ bank_account_id: '', amount: '', paid_at: '', notes: '' });
+
+    const submitPay = (e) => {
+        e.preventDefault();
+        payForm.post(route('sales.payments.store', sale.id), {
+            onSuccess: () => payForm.reset('amount', 'notes'),
+        });
+    };
+
+    const startEdit = (payment) => {
+        editForm.setData({
+            bank_account_id: payment.bank_account_id,
+            amount: payment.amount,
+            paid_at: payment.paid_at?.slice(0, 10) ?? '',
+            notes: payment.notes ?? '',
+        });
+        setEditingId(payment.id);
+    };
+
+    const submitEdit = (e, payment) => {
+        e.preventDefault();
+        editForm.patch(route('sales.payments.update', [sale.id, payment.id]), {
+            onSuccess: () => setEditingId(null),
+        });
+    };
+
+    const deletePayment = async (payment) => {
+        const confirmed = await confirmDialog({
+            title: 'Hapus pembayaran ini?',
+            text: 'Catatan cashflow terkait ikut terhapus dan sisa piutang akan bertambah lagi.',
+            confirmText: 'Ya, hapus',
+            danger: true,
+        });
+        if (confirmed) router.delete(route('sales.payments.destroy', [sale.id, payment.id]));
+    };
+
+    return (
+        <div className="rounded-lg bg-canvas-elevated p-6 shadow-card">
+            <div className="flex items-center justify-between">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-normal text-faint">
+                    Pembayaran
+                </p>
+                <span
+                    className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${
+                        outstanding <= 0.005
+                            ? 'bg-hairline-soft text-body'
+                            : 'bg-error/10 text-error'
+                    }`}
+                >
+                    {outstanding <= 0.005 ? 'Lunas' : `Piutang ${formatRupiah(outstanding)}`}
+                </span>
+            </div>
+
+            <dl className="mt-3 grid grid-cols-3 gap-4 text-[14px]">
+                <div>
+                    <dt className="text-mute">Harus Dibayar</dt>
+                    <dd className="mt-1 text-ink">{formatRupiah(receivable)}</dd>
+                </div>
+                <div>
+                    <dt className="text-mute">Sudah Diterima</dt>
+                    <dd className="mt-1 text-ink">{formatRupiah(paid)}</dd>
+                </div>
+                <div>
+                    <dt className="text-mute">Sisa Piutang</dt>
+                    <dd className="mt-1 font-medium text-ink">{formatRupiah(outstanding)}</dd>
+                </div>
+            </dl>
+
+            {sale.payments.length > 0 && (
+                <div className="mt-4 divide-y divide-hairline border-t border-hairline">
+                    {sale.payments.map((payment) =>
+                        editingId === payment.id ? (
+                            <form key={payment.id} onSubmit={(e) => submitEdit(e, payment)} className="space-y-3 py-4">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <InputLabel htmlFor={`amount_${payment.id}`} value="Jumlah (Rp)" />
+                                        <CurrencyInput
+                                            id={`amount_${payment.id}`}
+                                            className="mt-1 block w-full"
+                                            value={editForm.data.amount}
+                                            onChange={(value) => editForm.setData('amount', value)}
+                                        />
+                                        <InputError message={editForm.errors.amount} className="mt-1" />
+                                    </div>
+                                    <div>
+                                        <InputLabel htmlFor={`paid_at_${payment.id}`} value="Tanggal Terima" />
+                                        <TextInput
+                                            id={`paid_at_${payment.id}`}
+                                            type="date"
+                                            className="mt-1 block w-full"
+                                            value={editForm.data.paid_at}
+                                            onChange={(e) => editForm.setData('paid_at', e.target.value)}
+                                        />
+                                        <InputError message={editForm.errors.paid_at} className="mt-1" />
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    <PrimaryButton disabled={editForm.processing}>Simpan</PrimaryButton>
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingId(null)}
+                                        className="rounded-md px-4 py-2 text-[14px] font-medium text-body hover:bg-hairline-soft"
+                                    >
+                                        Batal
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <div key={payment.id} className="flex items-center justify-between py-3 text-[14px]">
+                                <div>
+                                    <p className="text-ink">{formatRupiah(payment.amount)}</p>
+                                    <p className="text-mute">
+                                        {formatDate(payment.paid_at)} · {payment.bank_account.bank_name}
+                                        {payment.notes ? ` · ${payment.notes}` : ''}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                    <IconButton
+                                        icon={Pencil}
+                                        label="Edit pembayaran"
+                                        onClick={() => startEdit(payment)}
+                                        className="text-mute hover:bg-hairline-soft hover:text-ink"
+                                    />
+                                    <IconButton
+                                        icon={Trash2}
+                                        label="Hapus pembayaran"
+                                        onClick={() => deletePayment(payment)}
+                                        className="text-error hover:bg-error/10"
+                                    />
+                                </div>
+                            </div>
+                        )
+                    )}
+                </div>
+            )}
+
+            {outstanding > 0.005 && (
+                <form onSubmit={submitPay} className="mt-4 space-y-3 border-t border-hairline pt-4">
+                    <p className="font-mono text-[11px] font-medium uppercase tracking-normal text-faint">
+                        Catat Pelunasan
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <InputLabel htmlFor="pay_amount" value="Jumlah Diterima (Rp)" />
+                            <CurrencyInput
+                                id="pay_amount"
+                                className="mt-1 block w-full"
+                                value={payForm.data.amount}
+                                onChange={(value) => payForm.setData('amount', value)}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => payForm.setData('amount', String(outstanding))}
+                                className="mt-1 text-[12px] text-mute hover:text-ink"
+                            >
+                                Isi sisa penuh ({formatRupiah(outstanding)})
+                            </button>
+                            <InputError message={payForm.errors.amount} className="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel htmlFor="pay_bank_account_id" value="Rekening Penerima" />
+                            <select
+                                id="pay_bank_account_id"
+                                className="mt-1 block w-full rounded-md border-0 bg-canvas-elevated px-3 py-2 text-[14px] text-ink shadow-border focus:ring-2 focus:ring-ink"
+                                value={payForm.data.bank_account_id}
+                                onChange={(e) => payForm.setData('bank_account_id', e.target.value)}
+                            >
+                                {bankAccounts.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                        {a.bank_name}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={payForm.errors.bank_account_id} className="mt-1" />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <InputLabel htmlFor="pay_paid_at" value="Tanggal Terima" />
+                            <TextInput
+                                id="pay_paid_at"
+                                type="date"
+                                className="mt-1 block w-full"
+                                value={payForm.data.paid_at}
+                                onChange={(e) => payForm.setData('paid_at', e.target.value)}
+                            />
+                            <InputError message={payForm.errors.paid_at} className="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel htmlFor="pay_notes" value="Keterangan (opsional)" />
+                            <TextInput
+                                id="pay_notes"
+                                className="mt-1 block w-full"
+                                value={payForm.data.notes}
+                                onChange={(e) => payForm.setData('notes', e.target.value)}
+                            />
+                        </div>
+                    </div>
+                    <PrimaryButton disabled={payForm.processing} className="w-full">
+                        Simpan Pembayaran
+                    </PrimaryButton>
+                </form>
+            )}
         </div>
     );
 }

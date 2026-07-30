@@ -34,6 +34,9 @@ class StoreSaleRequest extends FormRequest
             ],
             'date' => ['required', 'date'],
             'fee_total' => ['nullable', 'numeric', 'min:0'],
+            // uang yang diterima saat penjualan dicatat. Kosong/0 = pelanggan berutang penuh.
+            // Batas atasnya divalidasi di controller, karena total baru diketahui setelah item dihitung.
+            'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.finished_good_id' => [

@@ -32,20 +32,20 @@ class ProductionVendor extends Model
      */
     public function stats(): array
     {
-        $productions = $this->productions;
+        $productions = $this->productions()->with('items')->withSum('payments', 'amount')->get();
         $completed = $productions->where('status', 'completed');
         $total = $productions->count();
 
-        $totalQtyCompleted = (float) $completed->sum('quantity_produced');
+        $totalQtyCompleted = (float) $completed->sum(fn (Production $p) => (float) $p->items->sum('quantity_produced'));
         $distinctDays = $completed->pluck('date')->map(fn ($date) => $date->toDateString())->unique()->count();
 
         $leadTimes = $completed
             ->filter(fn (Production $p) => $p->completed_at !== null)
             ->map(fn (Production $p) => $p->date->diffInDays($p->completed_at));
 
-        $costPerUnits = $completed
-            ->map(fn (Production $p) => $p->costPerUnit())
-            ->filter(fn ($value) => $value !== null);
+        // total nilai / total qty, bukan rata-rata dari rata-rata — batch besar tidak lagi
+        // punya bobot yang sama dengan batch kecil
+        $completedValue = $completed->sum(fn (Production $p) => (float) $p->material_cost_total + $p->totalPaid());
 
         return [
             'total' => $total,
@@ -56,7 +56,7 @@ class ProductionVendor extends Model
             'total_qty_completed' => $totalQtyCompleted,
             'avg_qty_per_day' => $distinctDays > 0 ? round($totalQtyCompleted / $distinctDays, 2) : 0.0,
             'total_cost' => (float) $productions->sum(fn (Production $p) => $p->totalPaid()),
-            'avg_cost_per_unit' => $costPerUnits->count() > 0 ? round($costPerUnits->avg(), 2) : 0.0,
+            'avg_cost_per_unit' => $totalQtyCompleted > 0 ? round($completedValue / $totalQtyCompleted, 2) : 0.0,
             'avg_lead_time_days' => $leadTimes->count() > 0 ? round($leadTimes->avg(), 1) : null,
         ];
     }

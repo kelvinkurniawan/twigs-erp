@@ -25,10 +25,7 @@ class StoreProductionRequest extends FormRequest
                 Rule::exists('raw_materials', 'id')->where('user_id', Auth::id()),
             ],
             'quantity_used' => ['required', 'numeric', 'min:0.01'],
-            'finished_good_id' => [
-                'required',
-                Rule::exists('finished_goods', 'id')->where('user_id', Auth::id()),
-            ],
+            // barang jadi tidak dipilih di sini — mix hasilnya baru diketahui saat produksi selesai
             'production_vendor_id' => [
                 'nullable',
                 Rule::exists('production_vendors', 'id')->where('user_id', Auth::id()),

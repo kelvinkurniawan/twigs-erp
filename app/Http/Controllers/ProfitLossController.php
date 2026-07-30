@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cashflow;
-use App\Models\SaleItem;
+use App\Models\Sale;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
@@ -19,12 +19,25 @@ class ProfitLossController extends Controller
 
     public function index()
     {
-        $revenue = Cashflow::where('user_id', Auth::id())
+        // Pendapatan penjualan diakui saat barang keluar (lihat User::revenue()), bukan saat uang
+        // diterima — sepasang dengan HPP yang juga diakui di titik itu. Pemasukan lain tetap
+        // mengikuti cashflow.
+        $salesRevenue = Auth::user()->sales()->with('salesChannel:id,name')->get()
+            ->groupBy(fn (Sale $sale) => "Penjualan - {$sale->salesChannel->name}")
+            ->map(fn ($sales, $category) => [
+                'category' => $category,
+                'total' => $sales->sum(fn (Sale $sale) => $sale->receivableTotal()),
+            ]);
+
+        $otherIncome = Cashflow::where('user_id', Auth::id())
             ->where('type', 'in')
-            ->where('source', '!=', 'capital')
+            ->whereNotIn('source', ['capital', 'sale'])
             ->selectRaw('category, sum(amount) as total')
             ->groupBy('category')
-            ->get();
+            ->get()
+            ->map(fn ($row) => ['category' => $row->category, 'total' => (float) $row->total]);
+
+        $revenue = $salesRevenue->values()->concat($otherIncome)->values();
 
         // beban dikelompokkan per kategori INDUK dulu (biar ringkas) — rincian per sub-kategori
         // baru ditampilkan saat baris induknya diklik di frontend.
@@ -41,10 +54,20 @@ class ProfitLossController extends Controller
                 return ['parent' => $parent, 'child' => $child, 'amount' => (float) $cashflow->amount];
             });
 
-        $cogs = (float) SaleItem::whereHas('sale', fn ($query) => $query->where('user_id', Auth::id()))->sum('hpp_total');
+        // Angka yang sama persis dipakai Neraca untuk mengurangi nilai persediaan — kalau kedua
+        // laporan menghitung sendiri-sendiri, Laba Ditahan dan Laba Bersih akan lari.
+        $cogs = Auth::user()->costOfGoodsSold();
 
-        if ($cogs > 0) {
+        if ($cogs != 0.0) {
             $expenseRows->push(['parent' => 'Harga Pokok Penjualan (HPP)', 'child' => null, 'amount' => $cogs]);
+        }
+
+        // Bahan dan ongkos yang hangus karena produksi dibatalkan: nilainya keluar dari aset
+        // tanpa menghasilkan barang, jadi harus diakui sebagai kerugian periode.
+        $cancelledLoss = Auth::user()->cancelledProductionLoss();
+
+        if ($cancelledLoss != 0.0) {
+            $expenseRows->push(['parent' => 'Kerugian Produksi Dibatalkan', 'child' => null, 'amount' => $cancelledLoss]);
         }
 
         $expenses = $expenseRows->groupBy('parent')

@@ -14,10 +14,12 @@ use App\Http\Controllers\OperationalCategoryController;
 use App\Http\Controllers\OperationalExpenseController;
 use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\OtherTransactionController;
+use App\Http\Controllers\ProductCategoryController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\ProductionVendorController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfitLossController;
+use App\Http\Controllers\ReceivableController;
 use App\Http\Controllers\RawMaterialController;
 use App\Http\Controllers\RawMaterialPurchaseController;
 use App\Http\Controllers\SaleController;
@@ -55,6 +57,7 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
 
     Route::resource('raw-materials', RawMaterialController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('raw-material-purchases', RawMaterialPurchaseController::class)->only(['index', 'store', 'destroy']);
+    Route::resource('product-categories', ProductCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('finished-goods', FinishedGoodController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
     Route::resource('finished-good-purchases', FinishedGoodPurchaseController::class)->only(['index', 'store', 'destroy']);
     Route::resource('productions', ProductionController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
@@ -68,6 +71,10 @@ Route::middleware(['auth', 'verified'])->prefix('app')->group(function () {
     Route::resource('customers', CustomerController::class)->only(['index', 'store', 'destroy']);
     Route::resource('sales-channels', SalesChannelController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('sales', SaleController::class)->only(['index', 'create', 'show', 'store', 'edit', 'update', 'destroy']);
+    Route::post('sales/{sale}/payments', [SaleController::class, 'pay'])->name('sales.payments.store');
+    Route::patch('sales/{sale}/payments/{payment}', [SaleController::class, 'updatePayment'])->name('sales.payments.update');
+    Route::delete('sales/{sale}/payments/{payment}', [SaleController::class, 'destroyPayment'])->name('sales.payments.destroy');
+    Route::get('receivables', ReceivableController::class)->name('receivables.index');
     Route::post('sales/{sale}/returns', [SaleReturnController::class, 'store'])->name('sales.returns.store');
     Route::delete('sales/{sale}/returns/{saleReturn}', [SaleReturnController::class, 'destroy'])->name('sales.returns.destroy');
 

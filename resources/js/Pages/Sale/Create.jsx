@@ -31,6 +31,8 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
         sales_channel_id: defaultChannel?.id ?? '',
         bank_account_id: bankAccounts[0]?.id ?? '',
         fee_total: '',
+        payment_mode: 'paid',
+        down_payment: '',
         notes: '',
     });
     const [errors, setErrors] = useState({});
@@ -98,6 +100,15 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
     const feeTotal = Number(form.fee_total) || 0;
     const grandMargin = grandSellTotal - grandHppTotal - feeTotal;
 
+    // yang harus diterima = nilai jual dikurangi potongan channel
+    const receivable = grandSellTotal - feeTotal;
+    const paidAmount = {
+        paid: receivable,
+        dp: Math.min(Number(form.down_payment) || 0, receivable),
+        credit: 0,
+    }[form.payment_mode];
+    const outstanding = receivable - paidAmount;
+
     const submit = (e) => {
         e.preventDefault();
         if (cart.length === 0 || hasZeroPrice) return;
@@ -108,6 +119,7 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
             {
                 ...form,
                 fee_total: feeTotal,
+                paid_amount: paidAmount,
                 items: cart.map((c) => ({
                     finished_good_id: c.finished_good_id,
                     quantity: c.quantity,
@@ -311,6 +323,49 @@ export default function Create({ bankAccounts, customers, salesChannels, finishe
                                 ))}
                             </select>
                             <InputError message={errors.customer_id} className="mt-1" />
+                        </div>
+
+                        <div>
+                            <InputLabel value="Pembayaran" />
+                            <div className="mt-1 grid grid-cols-3 gap-1 rounded-md bg-hairline-soft p-1">
+                                {[
+                                    { key: 'paid', label: 'Lunas' },
+                                    { key: 'dp', label: 'DP' },
+                                    { key: 'credit', label: 'Hutang' },
+                                ].map((mode) => (
+                                    <button
+                                        key={mode.key}
+                                        type="button"
+                                        onClick={() => setForm({ ...form, payment_mode: mode.key })}
+                                        className={`rounded px-3 py-1.5 text-[13px] font-medium transition ${
+                                            form.payment_mode === mode.key
+                                                ? 'bg-canvas-elevated text-ink shadow-border'
+                                                : 'text-mute hover:text-ink'
+                                        }`}
+                                    >
+                                        {mode.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {form.payment_mode === 'dp' && (
+                                <CurrencyInput
+                                    id="down_payment"
+                                    placeholder="Uang muka diterima"
+                                    className="mt-2 block w-full"
+                                    value={form.down_payment}
+                                    onChange={(value) => setForm({ ...form, down_payment: value })}
+                                />
+                            )}
+
+                            {outstanding > 0 && (
+                                <p className="mt-2 text-[12px] leading-[18px] text-mute">
+                                    Sisa <span className="text-body">{formatRupiah(outstanding)}</span> jadi piutang
+                                    pelanggan. Barangnya tetap keluar dari stok sekarang; pelunasannya dicatat
+                                    belakangan di halaman detail penjualan.
+                                </p>
+                            )}
+                            <InputError message={errors.paid_amount} className="mt-1" />
                         </div>
 
                         <div>
